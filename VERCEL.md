@@ -1,0 +1,29 @@
+# Deploy on Vercel (one command)
+
+**No hardcoded local paths.** Portable. 
+
+```bash
+# 1) install CLI (not on every machine): npm i -g vercel   OR   npx vercel@latest
+npx vercel login                       # your Vercel account/token
+# 2) from repo root:
+npx vercel --prod                      # one command → public URL
+```
+`npx vercel deploy --prod`. `npx vercel env add LOAN_AI_MCP_TOKEN production`. 
+
+## What `vercel.json` does
+- `@vercel/python` `api/mcp.py` + `api/index.py` serverless.
+- Routes `/health`,`/mcp`,`/api/v1/health`,`/api/v1/*`.
+- `NOTIFY_DEFAULT_CHANNEL=log`, PII redaction, `LOAN_AI_DATA_DIR=/tmp/loan-ai-data`, portable `/app`-style root detection. `api/requirements.txt` empty (**stdlib-only**).
+- **Your team then adds `mcp.http.example.json`** → `https://<your-app>.vercel.app/mcp` + `Authorization: Bearer <LOAN_AI_MCP_TOKEN>` + `X-Team-User`. **No clone/run for end users.**
+
+## Own AI / always-allow / hard limits
+`loan-management-ai` own AI; `LLM_PROVIDER=local`. `autonomous_mode=true`,`enable_human_in_the_loop=false`. **Hard policy + audit still apply; not legal/financial advice.** Credentials in `credentials.env`/Vercel env (secrets not printed/committed). 
+
+## Honest Vercel limits (not a capability gap; can't magically remove)
+1. **Not a full always-on shared MCP by itself.** Vercel = **stateless serverless**, request→response; my `python run_mcp_server.py --http` `serve_forever` + `ThreadingHTTPServer` is an always-on server. MCP-over-HTTP `POST /mcp` per request works, but **shared/always-on/streaming SSE** + concurrency are better on a shared host. 
+2. **Ephemeral `/tmp`, not durable DB.** SQLite-on-`/tmp` resets across cold starts/instances. `LOAN_AI_DB_PATH` is provided; **for real persistence use hosted Postgres** (my `db.py` is SQLite; legacy `DATABASE_URL` Postgres is original-FastAPI path, not my stdlib core) **or always-on shared server**. 
+3. **CLI/auth not bundled.** Need `npx vercel`, `vercel login`, `VERCEL_TOKEN`/`VERCEL_ORG_ID`/`VERCEL_PROJECT_ID`. **No Vercel CLI/account here; not claiming a live URL was created.** 
+4. **Vercel timeout/memory.** `maxDuration` 30s; large agent cycles better always-on. 
+5. Hard integrity still can't be turned off; no legal advice; no real LLM/bureau/banking/OCR/SMTP without keys; no production bureau ML. 
+
+**Most robust:** one person `python run_mcp_server.py --http` (or `docker compose up loan-ai-mcp`) on a shared host + token; **or Vercel for the stateless MCP/REST edge + durable DB.**

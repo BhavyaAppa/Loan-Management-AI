@@ -357,16 +357,17 @@ def cmd_scaffold(args) -> int:
     (dest / "tests").mkdir(exist_ok=True)
     (dest / "data").mkdir(exist_ok=True)
     (dest / "deploy").mkdir(exist_ok=True)
+    (dest / "api").mkdir(exist_ok=True)
 
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.db*", "data")
     shutil.copytree(src_root / "loan_management", dest / "loan_management", ignore=ignore, dirs_exist_ok=True)
     for fname in ("run_loan_ai.py", "run.bat", "run.sh", "run_mcp_server.py", "run_mcp.bat", "run_mcp.sh", "run_own_ai.py",
-                  "mcp.example.json", "mcp.http.example.json", "Dockerfile", "docker-compose.yml", ".dockerignore"):
+                  "mcp.example.json", "mcp.http.example.json", "Dockerfile", "docker-compose.yml", ".dockerignore", "vercel.json"):
         src = src_root / fname
         if src.exists():
             shutil.copy2(src, dest / fname)
     # docs
-    for doc in ("LOAN_MANAGEMENT_AI.md", "README.md", "MCP_SERVER.md", "OWN_AI.md"):
+    for doc in ("LOAN_MANAGEMENT_AI.md", "README.md", "MCP_SERVER.md", "OWN_AI.md", "VERCEL.md"):
         src = src_root / doc
         if src.exists():
             shutil.copy2(src, dest / doc)
@@ -375,6 +376,10 @@ def cmd_scaffold(args) -> int:
         src = src_root / "deploy" / d
         if src.exists():
             shutil.copy2(src, dest / "deploy" / d)
+    # Vercel serverless API
+    src_api = src_root / "api"
+    if src_api.exists():
+        shutil.copytree(src_api, dest / "api", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"), dirs_exist_ok=True)
     # policy template
     src_policy = src_root / "config" / "policy.json"
     if src_policy.exists():
