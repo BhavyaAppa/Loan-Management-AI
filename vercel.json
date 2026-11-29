@@ -3,18 +3,33 @@
   "version": 2,
   "name": "loan-management-ai",
   "framework": null,
-  "builds": [
-    { "src": "api/*.py", "use": "@vercel/python" }
-  ],
   "routes": [
-    { "src": "/health", "dest": "api/mcp.py" },
-    { "src": "/mcp", "dest": "api/mcp.py" },
-    { "src": "/api/v1/health", "dest": "api/index.py" },
-    { "src": "/api/v1/(.*)", "dest": "api/index.py" },
-    { "src": "/(.*)", "dest": "api/index.py" }
+    {
+      "src": "/health",
+      "dest": "api/mcp.py"
+    },
+    {
+      "src": "/mcp",
+      "dest": "api/mcp.py"
+    },
+    {
+      "src": "/api/v1/health",
+      "dest": "api/index.py"
+    },
+    {
+      "src": "/api/v1/(.*)",
+      "dest": "api/index.py"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "api/index.py"
+    }
   ],
   "functions": {
-    "api/*.py": { "maxDuration": 30, "memory": 1024 }
+    "api/*.py": {
+      "maxDuration": 30,
+      "memory": 1024
+    }
   },
   "env": {
     "PYTHONUNBUFFERED": "1",
