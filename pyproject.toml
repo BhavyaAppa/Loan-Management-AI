@@ -102,3 +102,6 @@ addopts = "-v --tb=short"
 [tool.coverage.run]
 source = ["."]
 omit = ["tests/*", "frontend/*", ".venv/*", "*/migrations/*"]
+
+[tool.uv]
+package = false
