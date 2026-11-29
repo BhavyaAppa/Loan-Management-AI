@@ -1,0 +1,55 @@
+# ── Python ──────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# ── Virtual environments ────────────────────────────────
+.venv/
+venv/
+ENV/
+env/
+
+# ── Environment & Secrets ───────────────────────────────
+.env
+.env.local
+.env.*.local
+credentials.env
+credentials.local.env
+*.secret
+*.key
+
+# ── Database ────────────────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+data/
+data/logs/
+data/outbox/
+
+# ── ChromaDB / vector stores ────────────────────────────
+data/chroma/
+
+# ── Generated documents / uploads ───────────────────────
+uploads/
+documents_store/
+
+# ── Testing / linting ───────────────────────────────────
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ── Frontend ────────────────────────────────────────────
+node_modules/
+dist/
+.next/
+*.tsbuildinfo
+
+# ── OS ──────────────────────────────────────────────────
+Thumbs.db
+.DS_Store

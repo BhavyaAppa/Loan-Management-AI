@@ -1,0 +1,158 @@
+# ============================================================
+# roles.yaml – Role-to-agent, tool & approval permission matrix
+# Loan Management System – Agentic AI
+# ============================================================
+
+# ── Role Definitions ──────────────────────────────────────────
+roles:
+  borrower:
+    description: "Loan applicant – limited self-service access"
+    agents:
+      - customer_service_agent
+    tools:
+      - get_application_status
+      - calculate_payment_schedule
+      - search_knowledge_base
+      - upload_document
+    data_scopes:
+      - own_application
+      - own_documents
+      - own_payment_schedule
+    approval_actions: []
+    ui_pages:
+      - applicant_portal
+      - document_upload
+      - payment_calculator
+
+  loan_officer:
+    description: "Originates & reviews loan applications"
+    agents:
+      - loan_orchestrator
+      - underwriting_agent
+      - document_agent
+      - customer_service_agent
+    tools:
+      - get_loan_application
+      - update_application_status
+      - get_applicant_financials
+      - run_dti_calculation
+      - ocr_document
+      - extract_key_fields
+      - send_notification
+      - generate_underwriting_report
+    data_scopes:
+      - assigned_applications
+      - borrower_financials
+      - loan_documents
+    approval_actions:
+      - request_additional_documents
+      - send_to_underwriting
+    ui_pages:
+      - loan_pipeline
+      - application_detail
+      - document_viewer
+      - underwriting_workspace
+
+  underwriter:
+    description: "Evaluates risk & makes credit decisions"
+    agents:
+      - underwriting_agent
+      - credit_scoring_agent
+      - fraud_detection_agent
+      - compliance_agent
+    tools:
+      - get_applicant_financials
+      - run_dti_calculation
+      - run_ltv_calculation
+      - pull_equifax_report
+      - pull_experian_report
+      - compute_internal_score
+      - flag_derogatory_marks
+      - run_identity_verification
+      - check_tila_compliance
+      - calculate_risk_score
+      - generate_underwriting_report
+    data_scopes:
+      - all_applications
+      - credit_reports
+      - fraud_signals
+    approval_actions:
+      - approve_loan
+      - reject_loan
+      - request_conditions
+      - override_underwriting_decision
+    ui_pages:
+      - underwriting_queue
+      - credit_analysis
+      - fraud_dashboard
+      - compliance_checker
+
+  compliance_officer:
+    description: "Ensures regulatory adherence across all loans"
+    agents:
+      - compliance_agent
+      - reporting_agent
+    tools:
+      - check_tila_compliance
+      - check_ecoa_compliance
+      - check_aml_watchlist
+      - generate_disclosure_docs
+      - log_hmda_data
+      - query_loan_portfolio
+      - generate_pdf_report
+      - export_csv_data
+    data_scopes:
+      - all_applications
+      - regulatory_logs
+      - audit_trail
+    approval_actions:
+      - override_compliance_flag
+      - flag_for_regulatory_review
+    ui_pages:
+      - compliance_dashboard
+      - regulatory_reports
+      - audit_log_viewer
+
+  loan_manager:
+    description: "Manages loan officers & reviews decisions"
+    agents:
+      - loan_orchestrator
+      - reporting_agent
+    tools: ["*"]  # all tools except system-admin
+    data_scopes:
+      - all_applications
+      - team_pipeline
+      - portfolio_analytics
+    approval_actions:
+      - approve_loan
+      - reject_loan
+      - disburse_funds
+      - escalate_to_human
+      - override_underwriting_decision
+    ui_pages: ["*"]
+
+  admin:
+    description: "System administrator – full access"
+    agents: ["*"]
+    tools: ["*"]
+    data_scopes: ["*"]
+    approval_actions: ["*"]
+    ui_pages: ["*"]
+    system_actions:
+      - manage_users
+      - manage_roles
+      - view_audit_logs
+      - configure_models
+      - toggle_feature_flags
+
+# ── Approval Thresholds ───────────────────────────────────────
+approval_thresholds:
+  loan_amount_auto_approve_max: 50000     # USD – below this, auto-approve allowed
+  required_approvers:
+    disburse_funds: [loan_manager, admin]
+    approve_loan: [underwriter, loan_manager]
+    override_compliance_flag: [compliance_officer, admin]
+    block_application: [underwriter, compliance_officer]
+
+# ── Default Deny ──────────────────────────────────────────────
+default_policy: deny   # any action not explicitly allowed is denied

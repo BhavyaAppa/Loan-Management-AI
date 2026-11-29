@@ -1,0 +1,152 @@
+# ============================================================
+# agents.yaml – Agent profiles, step limits & bound tools
+# Loan Management System – Agentic AI
+# ============================================================
+
+agents:
+  # ── Orchestrator ─────────────────────────────────────────────
+  loan_orchestrator:
+    description: "Top-level orchestrator that routes loan requests to specialist agents"
+    model: gpt-4o
+    fallback_chain: reasoning
+    max_steps: 30
+    timeout_seconds: 180
+    memory: session
+    tools:
+      - delegate_to_agent
+      - get_loan_application
+      - update_application_status
+      - send_notification
+    sub_agents:
+      - underwriting_agent
+      - credit_scoring_agent
+      - document_agent
+      - fraud_detection_agent
+      - compliance_agent
+      - customer_service_agent
+    approval_required_for:
+      - approve_loan
+      - reject_loan
+      - disburse_funds
+    prompt: prompts/orchestrator_system.md
+
+  # ── Underwriting Agent ────────────────────────────────────────
+  underwriting_agent:
+    description: "Evaluates loan eligibility based on financial profile & risk models"
+    model: claude-3-5-sonnet
+    fallback_chain: reasoning
+    max_steps: 20
+    timeout_seconds: 120
+    memory: session
+    tools:
+      - get_applicant_financials
+      - run_dti_calculation
+      - run_ltv_calculation
+      - get_property_valuation
+      - get_employment_verification
+      - calculate_risk_score
+      - generate_underwriting_report
+    approval_required_for:
+      - override_underwriting_decision
+    prompt: prompts/underwriting_system.md
+
+  # ── Credit Scoring Agent ──────────────────────────────────────
+  credit_scoring_agent:
+    description: "Pulls & interprets bureau credit reports, computes internal score"
+    model: gpt-4o
+    fallback_chain: reasoning
+    max_steps: 15
+    timeout_seconds: 90
+    memory: session
+    tools:
+      - pull_equifax_report
+      - pull_experian_report
+      - pull_transunion_report
+      - compute_internal_score
+      - flag_derogatory_marks
+      - explain_credit_factors
+    prompt: prompts/credit_scoring_system.md
+
+  # ── Document Processing Agent ─────────────────────────────────
+  document_agent:
+    description: "Extracts, validates & classifies loan documents (OCR + NLP)"
+    model: gpt-4o
+    fallback_chain: default
+    max_steps: 20
+    timeout_seconds: 150
+    memory: session
+    tools:
+      - ocr_document
+      - classify_document
+      - extract_key_fields
+      - validate_document_authenticity
+      - store_document
+      - flag_missing_documents
+    prompt: prompts/document_system.md
+
+  # ── Fraud Detection Agent ─────────────────────────────────────
+  fraud_detection_agent:
+    description: "Detects synthetic identity, straw buyer & income fraud signals"
+    model: claude-3-5-sonnet
+    fallback_chain: reasoning
+    max_steps: 20
+    timeout_seconds: 90
+    memory: session
+    tools:
+      - run_identity_verification
+      - check_ssn_fraud_database
+      - cross_reference_public_records
+      - analyse_income_consistency
+      - flag_fraud_signals
+    approval_required_for:
+      - block_application
+    prompt: prompts/fraud_detection_system.md
+
+  # ── Compliance Agent ──────────────────────────────────────────
+  compliance_agent:
+    description: "Checks TILA, RESPA, ECOA, HMDA, AML & state-specific regulations"
+    model: gpt-4o
+    fallback_chain: default
+    max_steps: 20
+    timeout_seconds: 120
+    memory: session
+    tools:
+      - check_tila_compliance
+      - check_ecoa_compliance
+      - check_aml_watchlist
+      - generate_disclosure_docs
+      - log_hmda_data
+    approval_required_for:
+      - override_compliance_flag
+    prompt: prompts/compliance_system.md
+
+  # ── Customer Service Agent ────────────────────────────────────
+  customer_service_agent:
+    description: "Handles borrower inquiries, status checks & Q&A via RAG"
+    model: gpt-4o-mini
+    fallback_chain: fast
+    max_steps: 15
+    timeout_seconds: 60
+    memory: session+rag
+    tools:
+      - search_knowledge_base
+      - get_application_status
+      - calculate_payment_schedule
+      - send_email_notification
+      - escalate_to_human
+    prompt: prompts/customer_service_system.md
+
+  # ── Reporting Agent ───────────────────────────────────────────
+  reporting_agent:
+    description: "Generates portfolio analytics, regulatory reports & dashboards"
+    model: gpt-4o-mini
+    fallback_chain: fast
+    max_steps: 15
+    timeout_seconds: 90
+    memory: none
+    tools:
+      - query_loan_portfolio
+      - generate_pdf_report
+      - export_csv_data
+      - create_chart
+    prompt: prompts/reporting_system.md

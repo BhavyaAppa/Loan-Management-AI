@@ -1,0 +1,11 @@
+{
+  "_comment": "Portable: no local path hardcoded. 'cwd' = your project root (where run_mcp_server.py + credentials.env are). run_mcp_server.py auto-detects its own directory and credentials.env. Set LOAN_AI_CREDENTIALS_FILE only if credentials.env lives elsewhere. Works on Windows/macOS/Linux.",
+  "mcpServers": {
+    "loan-management-ai": {
+      "command": "python",
+      "args": ["run_mcp_server.py"],
+      "cwd": ".",
+      "env": { "NOTIFY_DEFAULT_CHANNEL": "log" }
+    }
+  }
+}

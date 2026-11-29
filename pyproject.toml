@@ -1,0 +1,104 @@
+[project]
+name = "loan-management-system-ai"
+version = "1.0.0"
+description = "AI-powered Loan Management System with multi-agent orchestration"
+authors = [
+    { name = "Loan Mgmt AI Team", email = "ai@loanmgmt.internal" }
+]
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+
+dependencies = [
+    # ── API Framework ─────────────────────────────────────────
+    "fastapi>=0.111.0",
+    "uvicorn[standard]>=0.30.0",
+    "python-multipart>=0.0.9",
+
+    # ── Settings & Env ────────────────────────────────────────
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.3.0",
+    "python-dotenv>=1.0.0",
+
+    # ── Database ──────────────────────────────────────────────
+    "sqlalchemy>=2.0.30",
+    "alembic>=1.13.0",
+    "aiosqlite>=0.20.0",          # async SQLite for dev
+    "asyncpg>=0.29.0",            # async PostgreSQL for prod
+    "psycopg2-binary>=2.9.9",
+
+    # ── Auth & Security ───────────────────────────────────────
+    "python-jose[cryptography]>=3.3.0",
+    "passlib[bcrypt]>=1.7.4",
+
+    # ── LLM Providers ─────────────────────────────────────────
+    "openai>=1.35.0",
+    "anthropic>=0.30.0",
+    "google-generativeai>=0.7.0",
+
+    # ── Agent Framework ───────────────────────────────────────
+    "tenacity>=8.4.0",            # retry logic
+    "pyyaml>=6.0.1",
+
+    # ── Scheduler ─────────────────────────────────────────────
+    "apscheduler>=3.10.4",
+
+    # ── Vector Store / Memory ─────────────────────────────────
+    "chromadb>=0.5.0",
+    "pinecone-client>=4.1.0",
+
+    # ── HTTP Client ───────────────────────────────────────────
+    "httpx>=0.27.0",
+
+    # ── Observability ─────────────────────────────────────────
+    "python-json-logger>=2.0.7",
+    "langsmith>=0.1.80",
+
+    # ── Data Processing ───────────────────────────────────────
+    "pandas>=2.2.0",
+    "numpy>=1.26.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.0",
+    "pytest-asyncio>=0.23.0",
+    "pytest-cov>=5.0.0",
+    "httpx>=0.27.0",             # for TestClient
+    "ruff>=0.4.0",
+    "mypy>=1.10.0",
+    "types-pyyaml>=6.0.12",
+    "types-passlib>=1.7.7",
+]
+
+[project.scripts]
+loan-mgmt = "run:main"
+loan-ai = "run_loan_ai:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+select = ["E", "F", "I", "UP", "B", "C4", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.per-file-ignores]
+"tests/*" = ["S101"]  # Allow assert in tests
+
+[tool.mypy]
+python_version = "3.12"
+strict = false
+ignore_missing_imports = true
+exclude = ["tests/", "frontend/"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", "frontend/*", ".venv/*", "*/migrations/*"]

@@ -1,0 +1,110 @@
+# ============================================================
+# docker-compose.yml – Orchestrates application & database services
+# Loan Management System – Agentic AI
+# ============================================================
+
+version: "3.9"
+
+services:
+  # ── Main Application ────────────────────────────────────────
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: loan_mgmt_app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=production
+      - DATABASE_URL=postgresql://lms_user:${POSTGRES_PASSWORD}@postgres:5432/loan_mgmt
+      - SECRET_KEY=${SECRET_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - VECTOR_STORE=chroma
+      - ENABLE_TELEMETRY=true
+      - LOG_LEVEL=INFO
+    volumes:
+      - app_data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - lms_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ── PostgreSQL Database ─────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: loan_mgmt_postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=loan_mgmt
+      - POSTGRES_USER=lms_user
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - lms_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lms_user -d loan_mgmt"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis (session cache & pub/sub for HITL) ────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: loan_mgmt_redis
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - lms_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ── Frontend (Next.js dev server – dev only) ─────────────────
+  frontend:
+    image: node:20-alpine
+    container_name: loan_mgmt_frontend
+    working_dir: /app/frontend
+    command: npm run dev
+    volumes:
+      - ../frontend:/app/frontend
+      - /app/frontend/node_modules
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://app:8000/api/v1
+    depends_on:
+      - app
+    networks:
+      - lms_network
+    profiles:
+      - dev
+
+# ── Volumes ──────────────────────────────────────────────────
+volumes:
+  postgres_data:
+  redis_data:
+  app_data:
+
+# ── Networks ─────────────────────────────────────────────────
+networks:
+  lms_network:
+    driver: bridge
