@@ -24,11 +24,12 @@ COPY loan_management ./loan_management
 COPY run_loan_ai.py run_mcp_server.py ./
 COPY config ./config
 COPY credentials.example.env ./
-COPY LOAN_MANAGEMENT_AI.md MCP_SERVER.md README.md ./
+COPY README.md ./
+COPY docs/LOAN_MANAGEMENT_AI.md docs/MCP_SERVER.md docs/OWN_AI.md docs/VERCEL.md ./docs/
 COPY tests ./tests
 
 # create data dirs; no secrets baked in
-RUN mkdir -p /app/data/uploads /app/data/outbox && \
+RUN mkdir -p /app/data/uploads /app/data/outbox /app/docs && \
     chmod +x run_loan_ai.py run_mcp_server.py || true
 
 EXPOSE 8000 8765
