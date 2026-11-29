@@ -367,10 +367,15 @@ def cmd_scaffold(args) -> int:
         if src.exists():
             shutil.copy2(src, dest / fname)
     # docs
-    for doc in ("LOAN_MANAGEMENT_AI.md", "README.md", "MCP_SERVER.md", "OWN_AI.md", "VERCEL.md"):
-        src = src_root / doc
+    # README at root; project docs under docs/
+    readme = src_root / "README.md"
+    if readme.exists():
+        shutil.copy2(readme, dest / "README.md")
+    (dest / "docs").mkdir(exist_ok=True)
+    for doc in ("LOAN_MANAGEMENT_AI.md", "MCP_SERVER.md", "OWN_AI.md", "VERCEL.md"):
+        src = src_root / "docs" / doc
         if src.exists():
-            shutil.copy2(src, dest / doc)
+            shutil.copy2(src, dest / "docs" / doc)
     # deploy artifacts
     for d in ("ONE_COMMAND.md", "one-command.sh", "one-command.bat", "install.sh"):
         src = src_root / "deploy" / d

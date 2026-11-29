@@ -10,7 +10,7 @@ Management Fully AI System. Standard library only.
 
 Credentials: credentials.env. Simple team access: set LOAN_AI_MCP_TOKEN
 (shared) or LOAN_AI_MCP_TOKENS=name1:tok1,name2:tok2 (per-person; name=audit).
-Point any MCP client at it. See MCP_SERVER.md.
+Point any MCP client at it. See docs/MCP_SERVER.md.
 """
 
 from __future__ import annotations
