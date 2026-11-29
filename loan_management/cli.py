@@ -308,6 +308,40 @@ def cmd_mcp(args) -> int:
               actor=args.actor or "mcp-client")
     return 0
 
+def cmd_own_ai(args) -> int:
+    """This project's own AI status (no external LLM required)."""
+    with _system(args) as sysm:
+        model = getattr(sysm.engine, "model", None)
+        _print_json({
+            "project_ai": sysm.engine_name,
+            "external_llm": sysm.credentials.llm_provider(),
+            "no_external_llm_required": True,
+            "own_credit_model_trained_on": (model.trained_on if model else 0),
+            "own_credit_model_loaded": bool(model),
+            "hard_policy_and_audit_always_apply": True,
+        })
+    return 0
+
+def cmd_own_ai_train(args) -> int:
+    """Self-train a pure-Python credit model on this project's own book."""
+    from .ai.own_ai import OwnCreditModel, extract_features
+    with _system(args) as sysm:
+        rows = sysm.db.query("SELECT * FROM applications")
+        loans = {l["application_id"]: l for l in sysm.db.query("SELECT * FROM loans")}
+        samples = []
+        for app in rows:
+            loan = loans.get(app["id"])
+            label = 1
+            if loan and loan.get("status") == "delinquent":
+                label = 0
+            ctx = {"bureau_score": app.get("credit_score"), "fraud_score": app.get("fraud_score") or 0}
+            samples.append((extract_features(app, ctx), label))
+        model = OwnCreditModel.fit(samples)
+        out = sysm.data_dir / "own_ai_model.json"
+        model.save(out)
+        print(f"✅ trained OwnCreditModel on {model.trained_on} samples -> {out} (transparent; policy/fraud still override)")
+    return 0
+
 def cmd_version(args) -> int:
     print(f"{APP_NAME} {APP_VERSION}")
     return 0
@@ -326,13 +360,13 @@ def cmd_scaffold(args) -> int:
 
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.db*", "data")
     shutil.copytree(src_root / "loan_management", dest / "loan_management", ignore=ignore, dirs_exist_ok=True)
-    for fname in ("run_loan_ai.py", "run.bat", "run.sh", "run_mcp_server.py", "run_mcp.bat", "run_mcp.sh",
+    for fname in ("run_loan_ai.py", "run.bat", "run.sh", "run_mcp_server.py", "run_mcp.bat", "run_mcp.sh", "run_own_ai.py",
                   "mcp.example.json", "mcp.http.example.json", "Dockerfile", "docker-compose.yml", ".dockerignore"):
         src = src_root / fname
         if src.exists():
             shutil.copy2(src, dest / fname)
     # docs
-    for doc in ("LOAN_MANAGEMENT_AI.md", "README.md", "MCP_SERVER.md"):
+    for doc in ("LOAN_MANAGEMENT_AI.md", "README.md", "MCP_SERVER.md", "OWN_AI.md"):
         src = src_root / doc
         if src.exists():
             shutil.copy2(src, dest / doc)
@@ -461,6 +495,9 @@ def build_parser() -> argparse.ArgumentParser:
     cr.set_defaults(func=cmd_credentials)
 
     sub.add_parser("demo", help="end-to-end demo").set_defaults(func=cmd_demo)
+    sub.add_parser("own-ai", help="this project's own AI status (no external LLM required)").set_defaults(func=cmd_own_ai)
+    sub.add_parser("own-ai-train", aliases=["train"], help="self-train own credit model on your book").set_defaults(func=cmd_own_ai_train)
+
     sc = sub.add_parser("scaffold", help="create an identical standalone project at <dest> for future")
     sc.add_argument("dest"); sc.add_argument("--force", action="store_true"); sc.set_defaults(func=cmd_scaffold)
 

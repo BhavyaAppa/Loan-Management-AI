@@ -44,5 +44,5 @@ def get_engine(settings: Any = None, credentials: Any = None) -> AIEngine:
                 return client
         except Exception:
             pass
-    from .local_engine import LocalAIEngine
-    return LocalAIEngine()
+    from .own_ai import LoanManagementAI
+    return LoanManagementAI()
