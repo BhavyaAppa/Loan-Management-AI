@@ -1,0 +1,57 @@
+# ════════════════════════════════════════════════════════════
+# docker-compose.yml — one-command deploy, any system.
+#   docker compose up --build            # REST API :8000 + MCP HTTP :8765
+#   docker compose up loan-ai            # just REST
+#   docker compose up loan-ai-mcp        # just MCP
+# No local path hardcoded. Credentials: ./credentials.env (gitignored) auto-created
+# in container; provide a host file via `env_file`/`volumes` if you have secrets.
+# Works offline (stdlib-only); SQLite in ./data volume.
+# ════════════════════════════════════════════════════════════
+services:
+  loan-ai:
+    build: .
+    image: loan-management-ai
+    container_name: loan-management-ai
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      LOAN_AI_DATA_DIR: /app/data
+      ENABLE_HUMAN_IN_THE_LOOP: "false"
+      ENABLE_PII_REDACTION: "true"
+      NOTIFY_DEFAULT_CHANNEL: log
+      # LLM_PROVIDER: local            # or openai|azure|anthropic|google|ollama|openai-compatible
+      # LLM_API_KEY: ""                # put secrets in credentials.env, not here
+      # LOAN_AI_API_TOKEN: ""
+    volumes:
+      - ./data:/app/data
+    # optional: bring your own credentials file
+    # env_file: [credentials.env]
+    # volumes:
+    #   - ./credentials.env:/app/credentials.env:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys;sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  loan-ai-mcp:
+    build: .
+    image: loan-management-ai
+    container_name: loan-management-ai-mcp
+    restart: unless-stopped
+    command: ["python", "run_mcp_server.py", "--http", "--host", "0.0.0.0", "--port", "8765"]
+    ports:
+      - "8765:8765"
+    environment:
+      LOAN_AI_DATA_DIR: /app/data
+      NOTIFY_DEFAULT_CHANNEL: log
+      ENABLE_PII_REDACTION: "true"
+      # LOAN_AI_MCP_TOKEN: ""          # simple shared team token
+      # LOAN_AI_MCP_TOKENS: ""         # name1:tok1,name2:tok2
+    volumes:
+      - ./data:/app/data
+    # env_file: [credentials.env]
+
+volumes: {}
