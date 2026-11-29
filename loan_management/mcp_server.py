@@ -433,7 +433,31 @@ def serve_http(server: MCPServer, host: str, port: int, token: Optional[str], to
                 accept = self.headers.get("Accept", "")
                 if "text/event-stream" in accept:
                     return self._send(200, b": keepalive\n\n", ctype="text/event-stream", extra={"Cache-Control": "no-cache", "Connection": "keep-alive"})
-                return self._send(405, json.dumps({"error": "use POST /mcp"}).encode())
+                # GET /mcp in a browser/Chrome is NOT MCP. Friendly help instead of raw error.
+                info = {
+                    "server": SERVER_NAME, "transport": "http", "mcp": PROTOCOL_VERSION,
+                    "message": "MCP is JSON-RPC 2.0 over POST /mcp, not a browser page. Chrome GET /mcp cannot call tools.",
+                    "use": "POST /mcp  {\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",...} then tools/list, tools/call",
+                    "health": "/health", "tools": "/mcp (POST tools/list)",
+                    "rest_project": "python run_loan_ai.py -> http://127.0.0.1:8000/api/v1/health",
+                    "mcp_server": "python run_mcp_server.py --http --port 8765",
+                    "own_ai": "python run_own_ai.py  (or python run_loan_ai.py own-ai)",
+                    "mcp_config": "mcp.http.example.json",
+                }
+                if "text/html" in accept:
+                    html = ("<!doctype html><meta charset=utf-8><title>Loan Management AI – MCP</title>"
+                            "<h1>Loan Management Fully AI System – MCP</h1>"
+                            "<p><b>MCP is JSON-RPC 2.0 over <code>POST /mcp</code>, not a browser page.</b> "
+                            "Chrome <code>GET /mcp</code> can't call tools. This server is running.</p>"
+                            "<ul><li>Health: <a href='/health'>/health</a></li>"
+                            "<li><b>POST /mcp</b> <code>{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",...}</code> then <code>tools/list</code>, <code>tools/call</code></li>"
+                            "<li>Run project REST: <code>python run_loan_ai.py</code> → <code>http://127.0.0.1:8000/api/v1/health</code></li>"
+                            "<li>Run MCP: <code>python run_mcp_server.py --http --port 8765</code></li>"
+                            "<li>Own AI: <code>python run_own_ai.py</code></li>"
+                            "<li>Connect AI client with <code>mcp.http.example.json</code> (URL <code>/mcp</code>, Bearer token)</li></ul>"
+                            f"<pre>{json.dumps(info, indent=2)}</pre>")
+                    return self._send(200, html.encode(), ctype="text/html; charset=utf-8")
+                return self._send(200, json.dumps(info).encode())
             return self._send(404, json.dumps({"error": "not found"}).encode())
 
         def do_DELETE(self):  # noqa: N802
