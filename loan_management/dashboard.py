@@ -1,11 +1,12 @@
 """
-dashboard.py – Self-contained HTML dashboard for the Loan Management AI.
+dashboard.py – Clean, consumer-friendly HTML app for the Loan Management AI.
 
 No build step, no external assets, no framework. It talks to the same REST API
 (`/api/v1/*`) served by `loan_management/api.py` (local) and `api/index.py`
 (Vercel). Served at `/` and `/ui`.
 
-Hard policy + audit still apply to every action the UI triggers.
+The UI is intentionally non-technical: no engine names, no raw JSON, no API
+details. Hard policy + audit still apply to every action behind the scenes.
 """
 
 from __future__ import annotations
@@ -15,294 +16,358 @@ DASHBOARD_HTML = r"""<!doctype html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Loan Management AI</title>
+<title>Loan Management</title>
 <style>
   :root{
-    --bg:#0b1020; --panel:#131a2e; --panel2:#1a2340; --line:#27324f;
-    --text:#e8edf7; --muted:#93a1bd; --accent:#5b8cff; --good:#35d07f;
-    --warn:#f5b544; --bad:#ff6b6b; --radius:14px;
+    --bg:#f4f7fb; --card:#ffffff; --line:#e3e9f2; --text:#172033; --muted:#6b7a90;
+    --brand:#2563eb; --brand-dark:#1d4ed8; --good:#0f9d58; --good-bg:#e8f7ee;
+    --warn:#b45309; --warn-bg:#fff4e0; --bad:#dc2626; --bad-bg:#fdeaea;
+    --radius:16px; --shadow:0 8px 28px rgba(23,32,51,.07);
   }
   *{box-sizing:border-box}
-  body{margin:0;font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
-    background:radial-gradient(1200px 600px at 20% -10%,#1b2a52 0%,var(--bg) 55%);color:var(--text);min-height:100vh}
-  a{color:var(--accent);text-decoration:none}
-  header{display:flex;align-items:center;gap:14px;padding:16px 22px;border-bottom:1px solid var(--line);
-    background:rgba(11,16,32,.75);backdrop-filter:blur(10px);position:sticky;top:0;z-index:10;flex-wrap:wrap}
-  .logo{font-size:20px;font-weight:700;letter-spacing:.2px}
-  .logo span{color:var(--accent)}
-  .badge{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:var(--panel)}
-  .badge.ok{color:var(--good);border-color:rgba(53,208,127,.4)}
-  .badge.bad{color:var(--bad);border-color:rgba(255,107,107,.4)}
-  .grow{flex:1}
-  .token{display:flex;gap:6px;align-items:center}
-  .token input{width:190px}
-  main{display:grid;grid-template-columns:210px 1fr;gap:18px;padding:18px 22px 60px;max-width:1400px;margin:0 auto}
-  nav{display:flex;flex-direction:column;gap:6px;position:sticky;top:86px;align-self:start}
-  nav button{all:unset;cursor:pointer;padding:10px 13px;border-radius:10px;color:var(--muted);font-weight:600}
-  nav button:hover{background:var(--panel);color:var(--text)}
-  nav button.active{background:linear-gradient(135deg,#24406f,#1c2c4d);color:#fff;box-shadow:inset 0 0 0 1px #33518a}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  a{color:var(--brand);text-decoration:none}
+  header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  .bar{max-width:1080px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:22px}
+  .brand{font-size:18px;font-weight:750;letter-spacing:-.2px;white-space:nowrap}
+  .brand span{color:var(--brand)}
+  nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+  nav button{all:unset;cursor:pointer;padding:8px 13px;border-radius:999px;color:var(--muted);font-weight:600;font-size:14px}
+  nav button:hover{background:#eef3fb;color:var(--text)}
+  nav button.active{background:#e8f0ff;color:var(--brand-dark)}
+  main{max-width:1080px;margin:0 auto;padding:28px 20px 70px}
   section{display:none}
   section.active{display:block}
-  h1{font-size:19px;margin:0 0 4px}
-  h2{font-size:15px;margin:22px 0 10px;color:#c8d4ea}
-  p.sub{color:var(--muted);margin:0 0 16px}
-  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-  .card{background:linear-gradient(180deg,var(--panel),#101728);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
-  .card .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
-  .card .v{font-size:24px;font-weight:700;margin-top:4px}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-top:14px}
-  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
-  label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
-  input,select,textarea,button{font:inherit}
-  input,select,textarea{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line);
-    background:#0e1526;color:var(--text);outline:none}
-  input:focus,select:focus,textarea:focus{border-color:#3f63a8;box-shadow:0 0 0 3px rgba(91,140,255,.15)}
-  textarea{min-height:90px;resize:vertical}
-  .btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:10px;
-    background:var(--accent);color:#06122b;font-weight:700}
-  .btn:hover{filter:brightness(1.08)}
-  .btn.ghost{background:transparent;color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
-  .btn.danger{background:var(--bad);color:#2a0606}
-  .btn:disabled{opacity:.45;cursor:not-allowed}
-  .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
-  tbody tr:hover{background:var(--panel2)}
-  .pill{font-size:11px;padding:2px 8px;border-radius:999px;background:#1d2a47;color:#b9c8e6;white-space:nowrap}
-  .pill.approved,.pill.active,.pill.paid_off,.pill.ok{background:rgba(53,208,127,.15);color:var(--good)}
-  .pill.declined,.pill.defaulted,.pill.bad{background:rgba(255,107,107,.15);color:var(--bad)}
-  .pill.review,.pill.pending,.pill.warn{background:rgba(245,181,68,.15);color:var(--warn)}
-  pre{background:#0a1122;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;max-height:380px;font-size:12px;color:#c7d6f2}
+  h1{font-size:26px;letter-spacing:-.4px;margin:0 0 6px}
+  h2{font-size:18px;letter-spacing:-.2px;margin:28px 0 12px}
+  h3{font-size:15px;margin:0 0 8px}
+  p{margin:0 0 12px}
   .muted{color:var(--muted)}
-  .split{display:grid;grid-template-columns:1.15fr .85fr;gap:14px}
-  @media(max-width:900px){main{grid-template-columns:1fr}nav{flex-direction:row;overflow:auto;position:static}.split{grid-template-columns:1fr}}
-  .toast{position:fixed;right:18px;bottom:18px;max-width:420px;padding:12px 14px;border-radius:12px;
-    background:#1b2540;border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.45);display:none;z-index:99}
+  .hero{background:linear-gradient(135deg,#2563eb,#4f8cff);color:#fff;border-radius:22px;
+    padding:28px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;box-shadow:var(--shadow)}
+  .hero h2{color:#fff;font-size:24px;margin:0 0 6px}
+  .hero p{color:#dbe8ff;margin:0;max-width:520px}
+  .hero .spacer{flex:1}
+  .btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    padding:11px 18px;border-radius:12px;background:var(--brand);color:#fff;font-weight:700;font-size:14px}
+  .btn:hover{background:var(--brand-dark)}
+  .btn.light{background:#fff;color:var(--brand-dark)}
+  .btn.ghost{background:#fff;color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+  .btn.ghost:hover{background:#f7f9fd}
+  .btn.small{padding:8px 13px;font-size:13px}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+  .stat .label{color:var(--muted);font-size:13px;font-weight:600}
+  .stat .value{font-size:28px;font-weight:750;letter-spacing:-.5px;margin-top:4px}
+  .list{display:flex;flex-direction:column;gap:10px}
+  .item{background:#fff;border:1px solid var(--line);border-radius:14px;padding:15px 17px;
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;cursor:pointer;transition:.15s}
+  .item:hover{border-color:#c9d8f2;transform:translateY(-1px);box-shadow:var(--shadow)}
+  .item .grow{flex:1;min-width:150px}
+  .item .title{font-weight:700}
+  .item .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .chip{font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;background:#eef2f8;color:#41506a;white-space:nowrap}
+  .chip.good{background:var(--good-bg);color:var(--good)}
+  .chip.warn{background:var(--warn-bg);color:var(--warn)}
+  .chip.bad{background:var(--bad-bg);color:var(--bad)}
+  .empty{background:#fff;border:1px dashed #cfdaea;border-radius:16px;padding:34px;text-align:center;color:var(--muted)}
+  form .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:14px}
+  label{display:block;font-size:13px;font-weight:650;margin-bottom:6px;color:#33415c}
+  input,select,textarea{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:11px;
+    background:#fbfcfe;color:var(--text);font:inherit;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:#93b4f5;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+  textarea{min-height:86px;resize:vertical}
+  details{margin:8px 0 16px}
+  summary{cursor:pointer;color:var(--brand);font-weight:650;font-size:14px;padding:6px 0}
+  .steps{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 22px}
+  .step{flex:1;min-width:130px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--muted);font-size:13px}
+  .step b{display:block;color:#41506a;font-size:14px;margin-bottom:2px}
+  .step.done{border-color:#bfe3cd;background:var(--good-bg)}
+  .step.done b{color:var(--good)}
+  .step.current{border-color:#bcd0f7;background:#eef4ff}
+  .step.current b{color:var(--brand-dark)}
+  .notice{background:#f8fafd;border:1px solid var(--line);border-radius:14px;padding:16px}
+  .notice.good{background:var(--good-bg);border-color:#c7e8d4}
+  .notice.warn{background:var(--warn-bg);border-color:#f4dfb5}
+  .notice.bad{background:var(--bad-bg);border-color:#f3c7c7}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:10px}
+  .kv .k{color:var(--muted);font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.4px}
+  .kv .v{font-size:17px;font-weight:700;margin-top:2px}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+  .chat{display:flex;flex-direction:column;gap:10px;min-height:280px;max-height:460px;overflow:auto;padding:4px}
+  .msg{padding:11px 14px;border-radius:14px;max-width:82%;white-space:pre-wrap}
+  .msg.user{align-self:flex-end;background:#e8f0ff;color:#173a7a}
+  .msg.ai{align-self:flex-start;background:#f5f7fb;border:1px solid var(--line)}
+  .chatbar{display:flex;gap:9px;margin-top:14px}
+  .back{all:unset;cursor:pointer;color:var(--muted);font-weight:650;font-size:14px;margin-bottom:12px;display:inline-block}
+  .back:hover{color:var(--text)}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;background:#172033;color:#fff;
+    padding:12px 18px;border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.25);display:none;z-index:99;max-width:90vw}
   .toast.show{display:block}
-  .toast.err{border-color:rgba(255,107,107,.55)}
-  .toast.ok{border-color:rgba(53,208,127,.55)}
-  .chat{display:flex;flex-direction:column;gap:10px;max-height:520px;overflow:auto;padding:4px}
-  .msg{padding:10px 12px;border-radius:12px;max-width:80%;white-space:pre-wrap}
-  .msg.user{align-self:flex-end;background:#24365c}
-  .msg.ai{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}
-  code{background:#0a1122;padding:1px 5px;border-radius:5px}
-  .kbd{font-size:12px;color:var(--muted)}
+  footer{max-width:1080px;margin:0 auto;padding:0 20px 40px;color:#93a1b5;font-size:12px;text-align:center}
+  @media(max-width:720px){
+    .bar{flex-wrap:wrap;gap:10px}
+    nav{margin-left:0;width:100%}
+    .hero{padding:22px}
+    h1{font-size:23px}
+  }
 </style>
 </head>
 <body>
 <header>
-  <div class="logo">🏦 Loan <span>Management</span> AI</div>
-  <span class="badge" id="engineBadge">engine: …</span>
-  <span class="badge" id="statusBadge">status: …</span>
-  <div class="grow"></div>
-  <div class="token">
-    <input id="token" type="password" placeholder="API token (if set)" autocomplete="off" />
-    <button class="btn ghost" onclick="saveToken()">Save</button>
+  <div class="bar">
+    <div class="brand">🏦 Loan <span>Management</span></div>
+    <nav>
+      <button class="active" data-tab="home">Home</button>
+      <button data-tab="apply">Apply</button>
+      <button data-tab="apps">My applications</button>
+      <button data-tab="loans">My loans</button>
+      <button data-tab="chat">Help</button>
+    </nav>
   </div>
 </header>
 
 <main>
-  <nav>
-    <button class="active" data-tab="overview">Overview</button>
-    <button data-tab="new">New application</button>
-    <button data-tab="apps">Applications</button>
-    <button data-tab="loans">Loans</button>
-    <button data-tab="chat">AI assistant</button>
-    <button data-tab="mcp">MCP &amp; API</button>
-  </nav>
+  <!-- HOME -->
+  <section id="home" class="active">
+    <h1 id="greeting">Welcome</h1>
+    <p class="muted">Apply for a loan, track your application, and manage repayments — all in one place.</p>
 
-  <div>
-    <!-- OVERVIEW -->
-    <section id="overview" class="active">
-      <h1>Portfolio overview</h1>
-      <p class="sub">Autonomous lending lifecycle: intake → documents → credit → decision → origination → servicing → collections.</p>
-      <div class="cards">
-        <div class="card"><div class="k">Applications</div><div class="v" id="kApps">–</div></div>
-        <div class="card"><div class="k">Loans</div><div class="v" id="kLoans">–</div></div>
-        <div class="card"><div class="k">Outstanding</div><div class="v" id="kOutstanding">–</div></div>
-        <div class="card"><div class="k">Delinquent</div><div class="v" id="kDelinq">–</div></div>
+    <div class="hero" style="margin-top:18px">
+      <div>
+        <h2>Need a loan?</h2>
+        <p>Get a decision in minutes. No paperwork to mail, no branch visit.</p>
       </div>
-      <div class="actions">
-        <button class="btn" onclick="runAgent()">▶ Run AI agent cycle</button>
-        <button class="btn ghost" onclick="runCollections()">Run collections</button>
-        <button class="btn ghost" onclick="refreshAll()">Refresh</button>
-      </div>
-      <div class="panel">
-        <h2 style="margin-top:0">Report summary</h2>
-        <pre id="summary">Loading…</pre>
-      </div>
-    </section>
+      <div class="spacer"></div>
+      <button class="btn light" onclick="go('apply')">Start an application</button>
+    </div>
 
-    <!-- NEW -->
-    <section id="new">
-      <h1>New loan application</h1>
-      <p class="sub">Creates the applicant + application, then you can attach documents and let the AI decide.</p>
-      <form class="panel" id="appForm" onsubmit="submitApp(event)">
-        <h2 style="margin-top:0">Applicant</h2>
+    <div class="grid" style="margin-top:20px">
+      <div class="card stat"><div class="label">Applications</div><div class="value" id="statApps">0</div></div>
+      <div class="card stat"><div class="label">Active loans</div><div class="value" id="statLoans">0</div></div>
+      <div class="card stat"><div class="label">Amount due</div><div class="value" id="statDue">$0</div></div>
+    </div>
+
+    <h2>Recent activity</h2>
+    <div class="list" id="recent"><div class="empty">Nothing yet. Start your first application above.</div></div>
+  </section>
+
+  <!-- APPLY -->
+  <section id="apply">
+    <h1>Apply for a loan</h1>
+    <p class="muted">Tell us a little about you and what you need. It takes about 2 minutes.</p>
+
+    <form id="applyForm" onsubmit="submitApplication(event)" style="margin-top:18px">
+      <div class="card">
+        <h3>About you</h3>
         <div class="row">
-          <div><label>First name</label><input name="first_name" value="Jordan" required></div>
-          <div><label>Last name</label><input name="last_name" value="Lee" required></div>
-          <div><label>Email</label><input name="email" type="email" value="jordan.lee@example.com"></div>
-          <div><label>Phone</label><input name="phone" value="+1-555-0142"></div>
-          <div><label>Employment status</label>
-            <select name="employment_status">
-              <option>employed</option><option>self_employed</option><option>retired</option><option>unemployed</option>
+          <div><label for="first_name">First name</label><input id="first_name" name="first_name" value="Jordan" required></div>
+          <div><label for="last_name">Last name</label><input id="last_name" name="last_name" value="Lee" required></div>
+          <div><label for="email">Email</label><input id="email" name="email" type="email" value="jordan.lee@example.com" required></div>
+          <div><label for="phone">Phone</label><input id="phone" name="phone" value="+1-555-0142"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>Your loan</h3>
+        <div class="row">
+          <div><label for="requested_amount">How much do you need?</label><input id="requested_amount" name="requested_amount" type="number" min="500" step="100" value="15000" required></div>
+          <div><label for="loan_term_months">Repayment period</label>
+            <select id="loan_term_months" name="loan_term_months">
+              <option value="12">12 months</option>
+              <option value="24">24 months</option>
+              <option value="36" selected>36 months</option>
+              <option value="48">48 months</option>
+              <option value="60">60 months</option>
             </select></div>
-          <div><label>Employment years</label><input name="employment_years" type="number" step="0.5" value="4"></div>
-        </div>
-        <h2>Loan request</h2>
-        <div class="row">
-          <div><label>Loan type</label>
-            <select name="loan_type">
-              <option>personal</option><option>auto</option><option>mortgage</option><option>business</option><option>student</option>
+          <div><label for="loan_type">Loan type</label>
+            <select id="loan_type" name="loan_type">
+              <option value="personal" selected>Personal loan</option>
+              <option value="auto">Auto loan</option>
+              <option value="student">Student loan</option>
+              <option value="business">Business loan</option>
             </select></div>
-          <div><label>Requested amount</label><input name="requested_amount" type="number" step="100" value="15000" required></div>
-          <div><label>Term (months)</label><input name="loan_term_months" type="number" value="36" required></div>
-          <div><label>Purpose</label><input name="purpose" value="home_improvement" required></div>
-          <div><label>Credit score</label><input name="credit_score" type="number" value="720"></div>
-          <div><label>Collateral value</label><input name="collateral_value" type="number" value="0"></div>
+          <div><label for="purpose">What is it for?</label>
+            <select id="purpose" name="purpose">
+              <option value="home_improvement" selected>Home improvement</option>
+              <option value="debt_consolidation">Debt consolidation</option>
+              <option value="medical">Medical expenses</option>
+              <option value="education">Education</option>
+              <option value="vehicle">Vehicle</option>
+              <option value="business">Business</option>
+              <option value="other">Other</option>
+            </select></div>
         </div>
-        <h2>Affordability</h2>
-        <div class="row">
-          <div><label>Monthly gross income</label><input name="monthly_gross_income" type="number" step="100" value="6500" required></div>
-          <div><label>Monthly net income</label><input name="monthly_net_income" type="number" step="100" value="5000"></div>
-          <div><label>Existing monthly debt</label><input name="existing_monthly_debt" type="number" step="50" value="800"></div>
-          <div><label>Monthly expenses</label><input name="monthly_expenses" type="number" step="50" value="2000"></div>
-          <div><label>Assets</label><input name="assets" type="number" step="100" value="20000"></div>
-          <div><label>Liabilities</label><input name="liabilities" type="number" step="100" value="5000"></div>
-        </div>
-        <div class="actions"><button class="btn" type="submit">Create application</button></div>
-      </form>
-    </section>
+      </div>
 
-    <!-- APPLICATIONS -->
-    <section id="apps">
-      <h1>Applications</h1>
-      <p class="sub">Click a row to open it. Process runs documents + credit + fraud + decision.</p>
-      <div class="panel"><table>
-        <thead><tr><th>ID</th><th>Applicant</th><th>Type</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead>
-        <tbody id="appsBody"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
-      </table></div>
-      <div class="panel" id="appDetail" style="display:none">
-        <div class="split">
-          <div>
-            <h2 style="margin-top:0">Application <span id="dId" class="muted"></span></h2>
-            <div id="dMeta" class="muted"></div>
-            <div class="actions">
-              <button class="btn" onclick="processApp()">⚙ Process with AI</button>
-              <button class="btn ghost" onclick="showDecision()">View decision</button>
-              <button class="btn ghost" onclick="originate()">Originate loan</button>
-              <button class="btn ghost" onclick="addDoc()">Add document</button>
-            </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Your finances</h3>
+        <div class="row">
+          <div><label for="monthly_gross_income">Monthly income before tax</label><input id="monthly_gross_income" name="monthly_gross_income" type="number" min="0" step="100" value="6500" required></div>
+          <div><label for="existing_monthly_debt">Monthly debt payments</label><input id="existing_monthly_debt" name="existing_monthly_debt" type="number" min="0" step="50" value="800"></div>
+          <div><label for="credit_score">Credit score (optional)</label><input id="credit_score" name="credit_score" type="number" min="300" max="850" value="720"></div>
+        </div>
+        <details>
+          <summary>Add more details (optional)</summary>
+          <div class="row" style="margin-top:10px">
+            <div><label for="employment_status">Employment</label>
+              <select id="employment_status" name="employment_status">
+                <option value="employed" selected>Employed</option>
+                <option value="self_employed">Self-employed</option>
+                <option value="retired">Retired</option>
+                <option value="unemployed">Not currently working</option>
+              </select></div>
+            <div><label for="employment_years">Years in current job</label><input id="employment_years" name="employment_years" type="number" min="0" step="0.5" value="4"></div>
+            <div><label for="monthly_expenses">Monthly living expenses</label><input id="monthly_expenses" name="monthly_expenses" type="number" min="0" step="50" value="2000"></div>
+            <div><label for="assets">Savings and assets</label><input id="assets" name="assets" type="number" min="0" step="100" value="20000"></div>
+            <div><label for="liabilities">Other liabilities</label><input id="liabilities" name="liabilities" type="number" min="0" step="100" value="5000"></div>
           </div>
-          <div><pre id="dJson">–</pre></div>
-        </div>
-        <h2>Documents</h2>
+        </details>
+      </div>
+
+      <div class="actions">
+        <button class="btn" type="submit" id="applyBtn">Submit application</button>
+        <button class="btn ghost" type="button" onclick="go('home')">Cancel</button>
+      </div>
+      <p class="muted" style="font-size:12px;margin-top:12px">By submitting you agree to a soft check. This demo system is not a regulated lender.</p>
+    </form>
+  </section>
+
+  <!-- APPLICATIONS -->
+  <section id="apps">
+    <div id="appsList">
+      <h1>My applications</h1>
+      <p class="muted">Track progress and see your decision.</p>
+      <div class="list" id="appsBody" style="margin-top:16px"></div>
+    </div>
+
+    <div id="appDetail" style="display:none">
+      <button class="back" onclick="showAppsList()">← Back to applications</button>
+      <h1 id="appTitle">Application</h1>
+      <div id="appStatus"></div>
+      <div class="steps" id="appSteps"></div>
+      <div id="appDecision"></div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>Documents</h3>
+        <p class="muted" style="font-size:13px">Add the documents we need so we can finish your review.</p>
+        <div id="docList" class="list" style="margin:12px 0"></div>
         <div class="row">
-          <div><label>Document type</label><input id="docType" value="pay_stub"></div>
-          <div><label>Filename</label><input id="docName" value="paystub.txt"></div>
+          <div><label for="docType">Document type</label>
+            <select id="docType">
+              <option value="identity">ID or passport</option>
+              <option value="income">Proof of income</option>
+              <option value="bank_statement">Bank statement</option>
+              <option value="tax_return">Tax return</option>
+              <option value="property_appraisal">Property appraisal</option>
+            </select></div>
+          <div><label for="docName">File name</label><input id="docName" value="document.txt"></div>
         </div>
-        <div style="margin-top:10px"><label>Text content</label>
-          <textarea id="docText">Pay stub — Jordan Lee — monthly gross 6500 — employer Acme Corp — 2026</textarea></div>
+        <div style="margin-top:12px"><label for="docText">Document details</label>
+          <textarea id="docText" placeholder="Paste the key details from the document"></textarea></div>
+        <div class="actions"><button class="btn small" onclick="uploadDocument()">Add document</button></div>
       </div>
-    </section>
 
-    <!-- LOANS -->
-    <section id="loans">
-      <h1>Loans</h1>
-      <p class="sub">Servicing, amortization, payments, payoff and collections.</p>
-      <div class="panel"><table>
-        <thead><tr><th>ID</th><th>Principal</th><th>APR</th><th>Term</th><th>Status</th><th>Balance</th><th>DPD</th></tr></thead>
-        <tbody id="loansBody"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
-      </table></div>
-      <div class="panel" id="loanDetail" style="display:none">
-        <h2 style="margin-top:0">Loan <span id="lId" class="muted"></span></h2>
+      <div class="actions" id="appActions"></div>
+    </div>
+  </section>
+
+  <!-- LOANS -->
+  <section id="loans">
+    <div id="loansList">
+      <h1>My loans</h1>
+      <p class="muted">See your balance, make a payment, or view your schedule.</p>
+      <div class="list" id="loansBody" style="margin-top:16px"></div>
+    </div>
+
+    <div id="loanDetail" style="display:none">
+      <button class="back" onclick="showLoansList()">← Back to loans</button>
+      <h1 id="loanTitle">Loan</h1>
+      <div class="grid" style="margin-top:14px">
+        <div class="card stat"><div class="label">Balance</div><div class="value" id="loanBalance">–</div></div>
+        <div class="card stat"><div class="label">Monthly payment</div><div class="value" id="loanPayment">–</div></div>
+        <div class="card stat"><div class="label">Next payment</div><div class="value" id="loanNext" style="font-size:20px">–</div></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>Make a payment</h3>
         <div class="row">
-          <div><label>Payment amount</label><input id="payAmount" type="number" step="10" value="500"></div>
-          <div><label>Method</label><input id="payMethod" value="ach"></div>
+          <div><label for="payAmount">Amount</label><input id="payAmount" type="number" min="1" step="10" value="500"></div>
+          <div><label for="payMethod">Payment method</label>
+            <select id="payMethod">
+              <option value="ach">Bank transfer</option>
+              <option value="card">Debit card</option>
+              <option value="wire">Wire transfer</option>
+            </select></div>
         </div>
-        <div class="actions">
-          <button class="btn" onclick="payLoan()">Record payment</button>
-          <button class="btn ghost" onclick="loadSchedule()">Schedule</button>
-          <button class="btn ghost" onclick="loadPayoff()">Payoff quote</button>
-          <button class="btn ghost" onclick="loadPayments()">Payments</button>
-        </div>
-        <pre id="loanJson">–</pre>
+        <div class="actions"><button class="btn" onclick="makePayment()">Pay now</button></div>
       </div>
-    </section>
 
-    <!-- CHAT -->
-    <section id="chat">
-      <h1>AI assistant</h1>
-      <p class="sub">Ask about applications, loans, policy or next actions. Uses the own AI engine.</p>
-      <div class="panel">
-        <div class="chat" id="chatLog">
-          <div class="msg ai">Hi — I can explain decisions, summarize the portfolio, or tell you what to do next.</div>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:12px">
-          <input id="chatInput" placeholder="e.g. summarize the portfolio" onkeydown="if(event.key==='Enter')sendChat()">
-          <button class="btn" onclick="sendChat()">Send</button>
-        </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Payoff</h3>
+        <p class="muted" style="font-size:13px">Pay the loan off early and save on remaining interest.</p>
+        <div class="actions"><button class="btn ghost small" onclick="showPayoff()">See payoff amount</button></div>
+        <div id="payoffBox" style="margin-top:12px"></div>
       </div>
-    </section>
 
-    <!-- MCP -->
-    <section id="mcp">
-      <h1>Connect your AI model</h1>
-      <p class="sub">Same system over MCP (Streamable HTTP) and REST. Works from any MCP-capable client.</p>
-      <div class="panel">
-        <h2 style="margin-top:0">MCP config</h2>
-        <pre id="mcpConfig">Loading…</pre>
-        <div class="actions">
-          <button class="btn ghost" onclick="copyMcp()">Copy config</button>
-          <button class="btn ghost" onclick="testMcp()">Test POST /mcp</button>
-        </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Payment history</h3>
+        <div id="paymentsBox" class="list" style="margin-top:10px"></div>
       </div>
-      <div class="panel">
-        <h2 style="margin-top:0">REST endpoints</h2>
-        <pre>GET  /api/v1/health
-GET  /api/v1/reports/summary
-GET  /api/v1/applications
-POST /api/v1/applications
-GET  /api/v1/applications/{id}
-POST /api/v1/applications/{id}/documents
-POST /api/v1/applications/{id}/process
-GET  /api/v1/applications/{id}/decision
-POST /api/v1/applications/{id}/originate
-GET  /api/v1/loans
-GET  /api/v1/loans/{id}/schedule
-POST /api/v1/loans/{id}/payments
-GET  /api/v1/loans/{id}/payoff
-POST /api/v1/agent/run
-POST /api/v1/collections/run
-POST /api/v1/chat
-GET  /api/v1/audit</pre>
+
+      <div class="card" style="margin-top:16px">
+        <details>
+          <summary>Repayment schedule</summary>
+          <div id="scheduleBox" style="margin-top:10px"></div>
+        </details>
       </div>
-    </section>
-  </div>
+    </div>
+  </section>
+
+  <!-- CHAT -->
+  <section id="chat">
+    <h1>How can we help?</h1>
+    <p class="muted">Ask about your application, loan balance, payments, or next steps.</p>
+    <div class="card" style="margin-top:16px">
+      <div class="chat" id="chatLog">
+        <div class="msg ai">Hi! I can help with your application, balance, payments, or documents. What would you like to know?</div>
+      </div>
+      <div class="chatbar">
+        <input id="chatInput" placeholder="Type your question…" onkeydown="if(event.key==='Enter'){sendChat()}">
+        <button class="btn" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+  </section>
 </main>
 
+<footer>Loan Management AI · Demo system, not a regulated lender or financial advice.</footer>
 <div class="toast" id="toast"></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
-let currentApp = null, currentLoan = null;
+const state = { apps: [], loans: [], app: null, loan: null, schedule: [] };
 
-function token(){ return localStorage.getItem('loan_ai_token') || ''; }
-function saveToken(){
-  localStorage.setItem('loan_ai_token', $('token').value.trim());
-  toast('Token saved locally', 'ok');
-  refreshAll();
+function token(){
+  const url = new URLSearchParams(location.search);
+  return url.get('token') || localStorage.getItem('loan_ai_token') || '';
 }
-$('token').value = token();
+function saveTokenFromUrl(){
+  const t = new URLSearchParams(location.search).get('token');
+  if (t) localStorage.setItem('loan_ai_token', t);
+}
+saveTokenFromUrl();
 
-function toast(msg, kind){
+function toast(msg){
   const t = $('toast');
   t.textContent = msg;
-  t.className = 'toast show ' + (kind || '');
+  t.className = 'toast show';
   clearTimeout(t._t);
-  t._t = setTimeout(() => t.className = 'toast', 4200);
+  t._t = setTimeout(() => t.className = 'toast', 3600);
 }
 
 async function api(path, opts){
@@ -312,8 +377,8 @@ async function api(path, opts){
   const res = await fetch(path, Object.assign({}, opts, {headers}));
   const text = await res.text();
   let body;
-  try { body = JSON.parse(text); } catch(e) { throw new Error('Non-JSON response (' + res.status + ')'); }
-  if (!res.ok || body.success === false) throw new Error(body.error || ('HTTP ' + res.status));
+  try { body = JSON.parse(text); } catch(e) { throw new Error('Please try again in a moment.'); }
+  if (!res.ok || body.success === false) throw new Error(body.error || 'Please try again in a moment.');
   return body.data;
 }
 
@@ -321,221 +386,339 @@ function money(n){
   if (n === null || n === undefined || isNaN(n)) return '–';
   return '$' + Number(n).toLocaleString(undefined, {maximumFractionDigits: 0});
 }
-
-function pill(s){
-  const v = String(s || '–');
-  return '<span class="pill ' + v.toLowerCase().replace(/[^a-z_]/g,'') + '">' + v + '</span>';
+function money2(n){
+  if (n === null || n === undefined || isNaN(n)) return '–';
+  return '$' + Number(n).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+function date(s){
+  if (!s) return '–';
+  const d = new Date(s);
+  if (isNaN(d)) return String(s).slice(0,10);
+  return d.toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'});
+}
+function ref(id){
+  if (!id) return '—';
+  return '#' + String(id).replace(/^[a-z]+_/,'').slice(0,6).toUpperCase();
+}
+const STATUS = {
+  submitted: ['Received','warn'],
+  processing: ['In review','warn'],
+  manual_review: ['In review','warn'],
+  approved: ['Approved','good'],
+  conditional: ['Approved with conditions','good'],
+  declined: ['Not approved','bad'],
+  disbursed: ['Funded','good'],
+  current: ['Active','good'],
+  active: ['Active','good'],
+  delinquent: ['Payment overdue','bad'],
+  paid_off: ['Paid off','good'],
+  closed: ['Closed','']
+};
+function statusChip(s){
+  const m = STATUS[String(s||'').toLowerCase()] || [s || '—',''];
+  return '<span class="chip ' + m[1] + '">' + m[0] + '</span>';
 }
 
-// ── tabs ────────────────────────────────────────────────
-document.querySelectorAll('nav button').forEach(b => {
-  b.onclick = () => {
-    document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
-    document.querySelectorAll('section').forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
-    $(b.dataset.tab).classList.add('active');
-    if (b.dataset.tab === 'apps') loadApps();
-    if (b.dataset.tab === 'loans') loadLoans();
-    if (b.dataset.tab === 'mcp') renderMcp();
-  };
-});
-
-// ── health ──────────────────────────────────────────────
-async function loadHealth(){
-  try{
-    const d = await api('/api/v1/health');
-    $('engineBadge').textContent = 'engine: ' + (d.engine || '?');
-    $('engineBadge').className = 'badge ok';
-    $('statusBadge').textContent = 'status: ' + (d.status || '?');
-    $('statusBadge').className = 'badge ok';
-  }catch(e){
-    $('statusBadge').textContent = 'offline';
-    $('statusBadge').className = 'badge bad';
-  }
+function go(tab){
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('active', s.id === tab));
+  if (tab === 'apps') { showAppsList(); loadApps(); }
+  if (tab === 'loans') { showLoansList(); loadLoans(); }
+  if (tab === 'home') loadHome();
+  window.scrollTo({top:0, behavior:'smooth'});
 }
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
 
-async function loadSummary(){
+// ── home ────────────────────────────────────────────────
+async function loadHome(){
   try{
-    const s = await api('/api/v1/reports/summary');
-    $('summary').textContent = JSON.stringify(s, null, 2);
-    const apps = s.applications || {}, loans = s.loans || {};
-    $('kApps').textContent = apps.total ?? s.total_applications ?? '–';
-    $('kLoans').textContent = loans.total ?? s.total_loans ?? '–';
-    $('kOutstanding').textContent = money(loans.outstanding_balance ?? s.outstanding_balance);
-    $('kDelinq').textContent = loans.delinquent ?? s.delinquent ?? '–';
-  }catch(e){
-    $('summary').textContent = 'Could not load summary: ' + e.message;
-  }
-}
+    const [apps, loans] = await Promise.all([api('/api/v1/applications'), api('/api/v1/loans')]);
+    state.apps = apps; state.loans = loans;
+    $('statApps').textContent = apps.length;
+    const active = loans.filter(l => !['paid_off','closed'].includes(String(l.status)));
+    $('statLoans').textContent = active.length;
+    const due = active.reduce((sum, l) => sum + (Number(l.balance) || 0), 0);
+    $('statDue').textContent = money(due);
 
-async function refreshAll(){ await Promise.allSettled([loadHealth(), loadSummary(), loadApps(), loadLoans()]); }
-
-// ── applications ────────────────────────────────────────
-async function loadApps(){
-  try{
-    const rows = await api('/api/v1/applications');
-    if (!rows.length){
-      $('appsBody').innerHTML = '<tr><td colspan="6" class="muted">No applications yet — create one.</td></tr>';
+    if (!apps.length && !loans.length){
+      $('recent').innerHTML = '<div class="empty">Nothing yet. Start your first application above.</div>';
       return;
     }
-    $('appsBody').innerHTML = rows.map(a => {
-      const name = [a.first_name, a.last_name].filter(Boolean).join(' ') || a.applicant_id || '—';
-      return '<tr style="cursor:pointer" onclick="openApp(\'' + a.id + '\')">' +
-        '<td><code>' + a.id + '</code></td><td>' + name + '</td><td>' + (a.loan_type||'') + '</td>' +
-        '<td>' + money(a.requested_amount) + '</td><td>' + pill(a.status) + '</td>' +
-        '<td class="muted">' + (a.created_at || '').replace('T',' ').slice(0,19) + '</td></tr>';
-    }).join('');
+    const rows = [];
+    apps.slice(0,4).forEach(a => rows.push(appRow(a)));
+    loans.slice(0,3).forEach(l => rows.push(loanRow(l)));
+    $('recent').innerHTML = rows.join('');
   }catch(e){
-    $('appsBody').innerHTML = '<tr><td colspan="6" class="muted">' + e.message + '</td></tr>';
+    $('recent').innerHTML = '<div class="empty">We could not load your activity right now. Please refresh.</div>';
   }
 }
 
-async function submitApp(ev){
+// ── applications ────────────────────────────────────────
+function appRow(a){
+  const name = a.loan_type ? a.loan_type.charAt(0).toUpperCase() + a.loan_type.slice(1) + ' loan' : 'Loan application';
+  return '<div class="item" onclick="openApp(\'' + a.id + '\')">' +
+    '<div class="grow"><div class="title">' + name + ' · ' + money(a.requested_amount) + '</div>' +
+    '<div class="sub">Reference ' + ref(a.id) + ' · ' + date(a.created_at) + '</div></div>' +
+    statusChip(a.status) + '</div>';
+}
+async function loadApps(){
+  try{
+    state.apps = await api('/api/v1/applications');
+    $('appsBody').innerHTML = state.apps.length
+      ? state.apps.map(appRow).join('')
+      : '<div class="empty">No applications yet.<br><br><button class="btn small" onclick="go(\'apply\')">Start an application</button></div>';
+  }catch(e){
+    $('appsBody').innerHTML = '<div class="empty">We could not load your applications. Please refresh.</div>';
+  }
+}
+function showAppsList(){
+  $('appsList').style.display = 'block';
+  $('appDetail').style.display = 'none';
+  state.app = null;
+}
+
+async function submitApplication(ev){
   ev.preventDefault();
-  const f = new FormData($('appForm'));
-  const payload = {applicant:{}};
+  const btn = $('applyBtn');
+  btn.disabled = true;
+  const f = new FormData($('applyForm'));
+  const applicant = {};
+  const payload = {applicant};
+  const applicantFields = ['first_name','last_name','email','phone','employment_status','employment_years'];
+  const numberFields = ['requested_amount','loan_term_months','credit_score','monthly_gross_income',
+    'existing_monthly_debt','monthly_expenses','assets','liabilities'];
   for (const [k, v] of f.entries()){
-    if (['first_name','last_name','email','phone','employment_status','employment_years'].includes(k)){
-      payload.applicant[k] = (k === 'employment_years') ? Number(v) : v;
-    } else {
-      payload[k] = ['requested_amount','loan_term_months','credit_score','collateral_value',
-        'monthly_gross_income','monthly_net_income','existing_monthly_debt','monthly_expenses',
-        'assets','liabilities'].includes(k) ? Number(v) : v;
-    }
+    if (applicantFields.includes(k)) applicant[k] = (k === 'employment_years') ? Number(v) : v;
+    else payload[k] = numberFields.includes(k) ? Number(v) : v;
   }
   try{
     const app = await api('/api/v1/applications', {method:'POST', body: JSON.stringify(payload)});
-    toast('Application created: ' + app.id, 'ok');
-    document.querySelector('nav button[data-tab="apps"]').click();
-    await loadApps();
+    toast('Application received — reference ' + ref(app.id));
+    await loadHome();
+    go('apps');
     openApp(app.id);
-  }catch(e){ toast('Create failed: ' + e.message, 'err'); }
-}
-
-async function openApp(id){
-  currentApp = id;
-  $('appDetail').style.display = 'block';
-  $('dId').textContent = id;
-  try{
-    const a = await api('/api/v1/applications/' + encodeURIComponent(id));
-    const person = a.applicant || {};
-    $('dMeta').innerHTML = '<b>' + ([person.first_name, person.last_name].filter(Boolean).join(' ') || 'Applicant') + '</b>' +
-      ' · ' + (a.loan_type || '') + ' · ' + money(a.requested_amount) + ' · ' + a.loan_term_months + ' months · ' + pill(a.status);
-    $('dJson').textContent = JSON.stringify(a, null, 2);
-  }catch(e){ toast(e.message, 'err'); }
-}
-
-async function processApp(){
-  if (!currentApp) return;
-  try{
-    const r = await api('/api/v1/applications/' + encodeURIComponent(currentApp) + '/process', {method:'POST', body:'{}'});
-    toast('Processed', 'ok');
-    $('dJson').textContent = JSON.stringify(r, null, 2);
-    await loadApps();
-  }catch(e){ toast('Process failed: ' + e.message, 'err'); }
-}
-
-async function showDecision(){
-  if (!currentApp) return;
-  try{
-    const d = await api('/api/v1/applications/' + encodeURIComponent(currentApp) + '/decision');
-    $('dJson').textContent = JSON.stringify(d, null, 2);
-  }catch(e){ toast(e.message, 'err'); }
-}
-
-async function originate(){
-  if (!currentApp) return;
-  try{
-    const r = await api('/api/v1/applications/' + encodeURIComponent(currentApp) + '/originate', {method:'POST', body:'{}'});
-    toast('Loan originated', 'ok');
-    $('dJson').textContent = JSON.stringify(r, null, 2);
-    await Promise.allSettled([loadApps(), loadLoans()]);
-    if (r.loan_id){
-      document.querySelector('nav button[data-tab="loans"]').click();
-      openLoan(r.loan_id);
-    }
-  }catch(e){ toast('Origination blocked: ' + e.message, 'err'); }
-}
-
-async function addDoc(){
-  if (!currentApp) return;
-  try{
-    const d = await api('/api/v1/applications/' + encodeURIComponent(currentApp) + '/documents', {
-      method:'POST',
-      body: JSON.stringify({filename: $('docName').value, doc_type: $('docType').value, content_text: $('docText').value})
-    });
-    toast('Document added', 'ok');
-    $('dJson').textContent = JSON.stringify(d, null, 2);
-  }catch(e){ toast('Document failed: ' + e.message, 'err'); }
-}
-
-// ── loans ───────────────────────────────────────────────
-async function loadLoans(){
-  try{
-    const rows = await api('/api/v1/loans');
-    if (!rows.length){
-      $('loansBody').innerHTML = '<tr><td colspan="7" class="muted">No loans yet — originate an approved application.</td></tr>';
-      return;
-    }
-    $('loansBody').innerHTML = rows.map(l => '<tr style="cursor:pointer" onclick="openLoan(\'' + l.id + '\')">' +
-      '<td><code>' + l.id + '</code></td><td>' + money(l.principal) + '</td><td>' + (l.apr != null ? (Number(l.apr)*100).toFixed(2) + '%' : '–') + '</td>' +
-      '<td>' + (l.term_months ?? '–') + '</td><td>' + pill(l.status) + '</td>' +
-      '<td>' + money(l.balance) + '</td><td>' + (l.days_past_due ?? 0) + '</td></tr>').join('');
   }catch(e){
-    $('loansBody').innerHTML = '<tr><td colspan="7" class="muted">' + e.message + '</td></tr>';
+    toast('We could not submit your application. ' + e.message);
+  }finally{
+    btn.disabled = false;
   }
 }
 
-async function openLoan(id){
-  currentLoan = id;
-  $('loanDetail').style.display = 'block';
-  $('lId').textContent = id;
+function requiredDocs(type){
+  const map = {
+    personal: ['identity','income','bank_statement'],
+    auto: ['identity','income','bank_statement'],
+    student: ['identity','income'],
+    business: ['identity','income','tax_return','bank_statement'],
+    home: ['identity','income','tax_return','bank_statement','property_appraisal']
+  };
+  return map[type] || map.personal;
+}
+const DOC_LABEL = {identity:'ID or passport', income:'Proof of income', bank_statement:'Bank statement',
+  tax_return:'Tax return', property_appraisal:'Property appraisal', other:'Other document'};
+
+async function openApp(id){
   try{
-    const l = await api('/api/v1/loans/' + encodeURIComponent(id));
-    $('loanJson').textContent = JSON.stringify(l, null, 2);
-    try{
-      const sched = await api('/api/v1/loans/' + encodeURIComponent(id) + '/schedule');
-      if (Array.isArray(sched) && sched.length) $('payAmount').value = Math.round(sched[0].payment_due);
-    }catch(e){ /* schedule is optional */ }
-  }catch(e){ toast(e.message, 'err'); }
+    const app = await api('/api/v1/applications/' + encodeURIComponent(id));
+    state.app = app;
+    $('appsList').style.display = 'none';
+    $('appDetail').style.display = 'block';
+
+    const type = (app.loan_type || 'personal');
+    const prettyType = type.charAt(0).toUpperCase() + type.slice(1);
+    $('appTitle').textContent = prettyType + ' loan · ' + money(app.requested_amount);
+    $('appStatus').innerHTML = '<p class="muted">Reference ' + ref(app.id) + ' · Submitted ' + date(app.created_at) + '</p>';
+
+    const status = String(app.status || '').toLowerCase();
+    const docs = app.documents || [];
+    const decisions = app.decisions || [];
+    const decision = decisions[0];
+    const needs = requiredDocs(type);
+    const have = new Set(docs.map(d => d.doc_type));
+    const docsDone = needs.every(n => have.has(n));
+
+    const funded = ['disbursed'].includes(status) || !!app.loan_id;
+    const decided = !!decision;
+    const step1 = 'done';
+    const step2 = docsDone ? 'done' : 'current';
+    const step3 = decided ? 'done' : (docsDone ? 'current' : '');
+    $('appSteps').innerHTML =
+      '<div class="step ' + step1 + '"><b>1. Received</b>We have your application.</div>' +
+      '<div class="step ' + step2 + '"><b>2. Documents</b>' + (docsDone ? 'All documents received.' : 'Waiting for ' + needs.filter(n => !have.has(n)).length + ' document(s).') + '</div>' +
+      '<div class="step ' + step3 + '"><b>3. Decision</b>' + (decided ? 'Decision ready.' : 'Not reviewed yet.') + '</div>' +
+      (funded ? '<div class="step done"><b>4. Funded</b>Money sent to your account.</div>' : '');
+
+    let approved = false;
+    if (decision){
+      approved = ['approve','approved','conditional'].includes(String(decision.decision).toLowerCase());
+      const cls = approved ? 'good' : 'bad';
+      let html = '<div class="notice ' + cls + '"><h3>' +
+        (approved ? 'You are approved 🎉' : 'We could not approve this application') + '</h3>';
+      if (approved){
+        html += '<div class="kv">' +
+          '<div><div class="k">Approved amount</div><div class="v">' + money(decision.approved_amount) + '</div></div>' +
+          '<div><div class="k">Rate (APR)</div><div class="v">' + (decision.apr != null ? (Number(decision.apr)*100).toFixed(2) + '%' : '–') + '</div></div>' +
+          '<div><div class="k">Term</div><div class="v">' + (decision.term_months || app.loan_term_months) + ' months</div></div>' +
+          '</div>';
+      }
+      const reasons = Array.isArray(decision.reasons) ? decision.reasons : [];
+      if (reasons.length) html += '<p style="margin-top:12px"><b>Why:</b> ' + reasons.join(' ') + '</p>';
+      const conditions = Array.isArray(decision.conditions) ? decision.conditions : [];
+      if (conditions.length) html += '<p><b>Conditions:</b> ' + conditions.join(' ') + '</p>';
+      html += '</div>';
+      $('appDecision').innerHTML = html;
+    } else {
+      $('appDecision').innerHTML = '<div class="notice"><h3>What happens next</h3>' +
+        '<p class="muted" style="margin:0">Add the documents below, then tap “Submit for review”. We will review your application and show the decision here.</p></div>';
+    }
+
+    $('docList').innerHTML = docs.length
+      ? docs.map(d => '<div class="item" style="cursor:default"><div class="grow"><div class="title">' + (DOC_LABEL[d.doc_type] || d.doc_type || 'Document') + '</div>' +
+          '<div class="sub">' + (d.filename || '') + ' · ' + date(d.created_at) + '</div></div>' +
+          '<span class="chip good">Received</span></div>').join('')
+      : '<div class="empty" style="padding:18px">No documents added yet.</div>';
+
+    const missing = needs.filter(n => !have.has(n));
+    let actions = '';
+    if (missing.length){
+      actions += '<button class="btn" onclick="submitForReview()">Submit for review</button>';
+    } else if (!decision){
+      actions += '<button class="btn" onclick="submitForReview()">Submit for review</button>';
+    } else if (approved && !funded){
+      actions += '<button class="btn" onclick="acceptOffer()">Accept offer and get funds</button>';
+    } else if (funded){
+      actions += '<button class="btn" onclick="go(\'loans\')">View my loan</button>';
+    }
+    $('appActions').innerHTML = actions;
+    $('appDecision').dataset.approved = approved ? '1' : '0';
+    state.approved = approved;
+    state.funded = funded;
+  }catch(e){
+    toast('We could not open this application.');
+  }
 }
 
-async function payLoan(){
-  if (!currentLoan) return;
+async function uploadDocument(){
+  if (!state.app) return;
+  const text = $('docText').value.trim();
+  if (!text){ toast('Please add the document details first.'); return; }
   try{
-    const r = await api('/api/v1/loans/' + encodeURIComponent(currentLoan) + '/payments', {
-      method:'POST', body: JSON.stringify({amount: Number($('payAmount').value), method: $('payMethod').value})
+    await api('/api/v1/applications/' + encodeURIComponent(state.app.id) + '/documents', {
+      method:'POST',
+      body: JSON.stringify({filename: $('docName').value || 'document.txt', doc_type: $('docType').value, content_text: text})
     });
-    toast('Payment recorded', 'ok');
-    $('loanJson').textContent = JSON.stringify(r, null, 2);
-    await loadLoans();
-  }catch(e){ toast('Payment failed: ' + e.message, 'err'); }
+    $('docText').value = '';
+    toast('Document added');
+    openApp(state.app.id);
+  }catch(e){ toast('We could not add that document. ' + e.message); }
 }
 
-async function loadSchedule(){
-  if (!currentLoan) return;
-  try{ $('loanJson').textContent = JSON.stringify(await api('/api/v1/loans/' + encodeURIComponent(currentLoan) + '/schedule'), null, 2); }
-  catch(e){ toast(e.message, 'err'); }
-}
-async function loadPayoff(){
-  if (!currentLoan) return;
-  try{ $('loanJson').textContent = JSON.stringify(await api('/api/v1/loans/' + encodeURIComponent(currentLoan) + '/payoff'), null, 2); }
-  catch(e){ toast(e.message, 'err'); }
-}
-async function loadPayments(){
-  if (!currentLoan) return;
-  try{ $('loanJson').textContent = JSON.stringify(await api('/api/v1/loans/' + encodeURIComponent(currentLoan) + '/payments'), null, 2); }
-  catch(e){ toast(e.message, 'err'); }
+async function submitForReview(){
+  if (!state.app) return;
+  try{
+    await api('/api/v1/applications/' + encodeURIComponent(state.app.id) + '/process', {method:'POST', body:'{}'});
+    toast('Review complete');
+    openApp(state.app.id);
+    loadHome();
+  }catch(e){ toast('We could not complete the review. ' + e.message); }
 }
 
-// ── agent / collections ─────────────────────────────────
-async function runAgent(){
-  try{ const r = await api('/api/v1/agent/run', {method:'POST', body:'{}'}); toast('Agent cycle complete', 'ok'); $('summary').textContent = JSON.stringify(r, null, 2); await refreshAll(); }
-  catch(e){ toast('Agent failed: ' + e.message, 'err'); }
+async function acceptOffer(){
+  if (!state.app) return;
+  try{
+    const r = await api('/api/v1/applications/' + encodeURIComponent(state.app.id) + '/originate', {method:'POST', body:'{}'});
+    toast('Funds are on the way 🎉');
+    await loadHome();
+    go('loans');
+    if (r.loan_id) openLoan(r.loan_id);
+  }catch(e){ toast('We could not accept the offer. ' + e.message); }
 }
-async function runCollections(){
-  try{ const r = await api('/api/v1/collections/run', {method:'POST', body:'{}'}); toast('Collections complete', 'ok'); $('summary').textContent = JSON.stringify(r, null, 2); await refreshAll(); }
-  catch(e){ toast('Collections failed: ' + e.message, 'err'); }
+
+// ── loans ───────────────────────────────────────────────
+function loanRow(l){
+  const name = 'Loan ' + ref(l.id);
+  return '<div class="item" onclick="openLoan(\'' + l.id + '\')">' +
+    '<div class="grow"><div class="title">' + name + ' · ' + money(l.principal) + '</div>' +
+    '<div class="sub">Balance ' + money(l.balance) + ' · ' + (l.term_months || '–') + ' months</div></div>' +
+    statusChip(l.status) + '</div>';
+}
+async function loadLoans(){
+  try{
+    state.loans = await api('/api/v1/loans');
+    $('loansBody').innerHTML = state.loans.length
+      ? state.loans.map(loanRow).join('')
+      : '<div class="empty">No loans yet.<br><br><button class="btn small" onclick="go(\'apply\')">Apply for a loan</button></div>';
+  }catch(e){
+    $('loansBody').innerHTML = '<div class="empty">We could not load your loans. Please refresh.</div>';
+  }
+}
+function showLoansList(){
+  $('loansList').style.display = 'block';
+  $('loanDetail').style.display = 'none';
+  state.loan = null;
+}
+
+async function openLoan(id){
+  try{
+    const loan = await api('/api/v1/loans/' + encodeURIComponent(id));
+    state.loan = loan;
+    $('loansList').style.display = 'none';
+    $('loanDetail').style.display = 'block';
+    $('loanTitle').textContent = 'Loan ' + ref(loan.id);
+    $('loanBalance').textContent = money(loan.balance);
+    $('payoffBox').innerHTML = '';
+    $('paymentsBox').innerHTML = '<p class="muted">Loading…</p>';
+    $('scheduleBox').innerHTML = '<p class="muted">Loading…</p>';
+
+    let schedule = [];
+    try{ schedule = await api('/api/v1/loans/' + encodeURIComponent(id) + '/schedule'); }catch(e){}
+    state.schedule = Array.isArray(schedule) ? schedule : [];
+    const next = state.schedule.find(i => !i.paid);
+    $('loanPayment').textContent = next ? money2(next.payment_due) : '–';
+    $('loanNext').textContent = next ? date(next.due_date) : 'Paid off';
+    if (next) $('payAmount').value = Math.round(next.payment_due);
+
+    let payments = [];
+    try{ payments = await api('/api/v1/loans/' + encodeURIComponent(id) + '/payments'); }catch(e){}
+    $('paymentsBox').innerHTML = (payments && payments.length)
+      ? payments.map(p => '<div class="item" style="cursor:default"><div class="grow"><div class="title">' + money2(p.amount) + '</div>' +
+          '<div class="sub">' + date(p.paid_at) + ' · ' + (p.method || 'payment') + '</div></div><span class="chip good">Paid</span></div>').join('')
+      : '<p class="muted" style="margin:0">No payments yet.</p>';
+
+    $('scheduleBox').innerHTML = state.schedule.length
+      ? '<table><thead><tr><th>#</th><th>Due</th><th>Payment</th><th>Status</th></tr></thead><tbody>' +
+        state.schedule.map(i => '<tr><td>' + i.seq + '</td><td>' + date(i.due_date) + '</td><td>' + money2(i.payment_due) + '</td>' +
+          '<td>' + (i.paid ? '<span class="chip good">Paid</span>' : '<span class="chip">Upcoming</span>') + '</td></tr>').join('') +
+        '</tbody></table>'
+      : '<p class="muted">No schedule available.</p>';
+  }catch(e){
+    toast('We could not open this loan.');
+  }
+}
+
+async function makePayment(){
+  if (!state.loan) return;
+  const amount = Number($('payAmount').value);
+  if (!amount || amount <= 0){ toast('Please enter a payment amount.'); return; }
+  try{
+    await api('/api/v1/loans/' + encodeURIComponent(state.loan.id) + '/payments', {
+      method:'POST', body: JSON.stringify({amount, method: $('payMethod').value})
+    });
+    toast('Payment received — thank you');
+    openLoan(state.loan.id);
+    loadHome();
+  }catch(e){ toast('We could not process the payment. ' + e.message); }
+}
+
+async function showPayoff(){
+  if (!state.loan) return;
+  try{
+    const q = await api('/api/v1/loans/' + encodeURIComponent(state.loan.id) + '/payoff');
+    $('payoffBox').innerHTML = '<div class="notice"><div class="kv">' +
+      '<div><div class="k">Payoff amount</div><div class="v">' + money2(q.payoff_total_estimate) + '</div></div>' +
+      '<div><div class="k">Remaining principal</div><div class="v">' + money2(q.remaining_principal) + '</div></div>' +
+      '</div></div>';
+  }catch(e){ toast('We could not get a payoff quote right now.'); }
 }
 
 // ── chat ────────────────────────────────────────────────
@@ -546,9 +729,11 @@ async function sendChat(){
   input.value = '';
   addMsg(msg, 'user');
   try{
-    const r = await api('/api/v1/chat', {method:'POST', body: JSON.stringify({message: msg, application_id: currentApp, loan_id: currentLoan})});
+    const r = await api('/api/v1/chat', {method:'POST', body: JSON.stringify({
+      message: msg, application_id: state.app ? state.app.id : null, loan_id: state.loan ? state.loan.id : null
+    })});
     addMsg(r.answer, 'ai');
-  }catch(e){ addMsg('Error: ' + e.message, 'ai'); }
+  }catch(e){ addMsg('Sorry, I could not answer that right now. Please try again.', 'ai'); }
 }
 function addMsg(text, who){
   const div = document.createElement('div');
@@ -558,33 +743,8 @@ function addMsg(text, who){
   $('chatLog').scrollTop = $('chatLog').scrollHeight;
 }
 
-// ── MCP ─────────────────────────────────────────────────
-function renderMcp(){
-  const base = location.origin;
-  const cfg = {
-    mcpServers: {
-      "loan-management-ai": {
-        url: base + "/mcp",
-        headers: {"Authorization": "Bearer <LOAN_AI_MCP_TOKEN>", "X-Team-User": "your-name"}
-      }
-    }
-  };
-  $('mcpConfig').textContent = JSON.stringify(cfg, null, 2);
-}
-async function copyMcp(){
-  try{ await navigator.clipboard.writeText($('mcpConfig').textContent); toast('Copied', 'ok'); }
-  catch(e){ toast('Copy failed', 'err'); }
-}
-async function testMcp(){
-  try{
-    const res = await fetch('/mcp', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({jsonrpc:'2.0', id:1, method:'initialize', params:{clientInfo:{name:'dashboard'}}})});
-    const body = await res.json();
-    toast('MCP OK: ' + (body.result && body.result.serverInfo ? body.result.serverInfo.name : 'response'), 'ok');
-  }catch(e){ toast('MCP test failed: ' + e.message, 'err'); }
-}
-
-refreshAll();
+// ── boot ────────────────────────────────────────────────
+loadHome();
 </script>
 </body>
 </html>

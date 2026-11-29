@@ -2,10 +2,10 @@
 Vercel serverless function — shared MCP endpoint (GET /health, GET /mcp help,
 POST /mcp JSON-RPC). Reuses loan_management.mcp_server.MCPServer. Portable.
 
-MCP is JSON-RPC POST; Chrome GET /mcp shows help. Honest note: Vercel serverless
-is stateless + ephemeral filesystem (/tmp); for a durable shared MCP use the
-always-on `python run_mcp_server.py --http` on a shared host OR pair Vercel with
-a hosted Postgres + set LOAN_AI_DB_PATH. SQLite-on-/tmp is not durable here.
+MCP is JSON-RPC POST; Chrome GET /mcp shows help. When Vercel Blob is connected
+(`BLOB_READ_WRITE_TOKEN`, `BLOB_STORE_ID`), the SQLite snapshot is pulled before
+each call and pushed after it, so MCP writes survive cold starts and are shared
+across instances.
 """
 
 from __future__ import annotations
@@ -15,23 +15,40 @@ import os
 import sys
 from http.server import BaseHTTPRequestHandler
 
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
+
+def _data_dir() -> str:
+    return os.environ.get("LOAN_AI_DATA_DIR", "/tmp/loan-ai-data")
+
+
+def _db_path() -> str:
+    return os.environ.get("LOAN_AI_DB_PATH", os.path.join(_data_dir(), "loan_management.db"))
+
+
 def _system():
     from loan_management.credentials import load_credentials
     from loan_management.service import LoanManagementSystem
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    if root not in sys.path:
-        sys.path.insert(0, root)
-    data_dir = os.environ.get("LOAN_AI_DATA_DIR", "/tmp/loan-ai-data")
+    data_dir = _data_dir()
     os.makedirs(data_dir, exist_ok=True)
-    creds = load_credentials(root)
+    creds = load_credentials(_ROOT)
     creds.values["LOAN_AI_DATA_DIR"] = data_dir
-    creds.values["LOAN_AI_DB_PATH"] = os.environ.get("LOAN_AI_DB_PATH", os.path.join(data_dir, "loan_management.db"))
+    creds.values["LOAN_AI_DB_PATH"] = _db_path()
     creds.values["NOTIFY_DEFAULT_CHANNEL"] = "log"
-    return LoanManagementSystem(project_root=root, credentials=creds, data_dir=data_dir)
+    return LoanManagementSystem(project_root=_ROOT, credentials=creds, data_dir=data_dir)
+
 
 def _mcp():
     from loan_management.mcp_server import build_server
     return build_server(_system(), actor="vercel-mcp")
+
+
+def _storage() -> str:
+    from loan_management import blobstore
+    return "vercel-blob" if blobstore.enabled() else "tmp"
+
 
 class handler(BaseHTTPRequestHandler):  # noqa: N801 - Vercel requires `handler`
     def _send(self, status, body, ctype="application/json"):
@@ -54,14 +71,15 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801 - Vercel requires `handler`
     def do_GET(self):  # noqa: N802
         path = self.path.split("?")[0].rstrip("/") or "/"
         if path.endswith("/health"):
-            return self._send(200, json.dumps({"status": "ok", "server": "loan-management-ai", "transport": "vercel-serverless", "mcp": "2024-11-05"}).encode())
+            body = {"status": "ok", "server": "loan-management-ai", "transport": "vercel-serverless",
+                    "mcp": "2024-11-05", "storage": _storage()}
+            return self._send(200, json.dumps(body).encode())
         if path.endswith("/mcp"):
             info = {"server": "loan-management-ai", "mcp": "2024-11-05",
-                    "message": "MCP is JSON-RPC 2.0 over POST /mcp; Chrome GET /mcp can't call tools.",
-                    "use": "POST /mcp {jsonrpc,id,method,params}", "health": "/health",
-                    "note": "Vercel serverless is stateless + /tmp; durable shared MCP -> always-on `python run_mcp_server.py --http` or hosted Postgres."}
+                    "message": "MCP is JSON-RPC 2.0 over POST /mcp; a browser GET cannot call tools.",
+                    "use": "POST /mcp {jsonrpc,id,method,params}", "health": "/health", "app": "/"}
             return self._send(200, json.dumps(info).encode())
-        return self._send(200, json.dumps(info if (info := locals().get("info")) else {"server": "loan-management-ai", "use": "POST /mcp"}).encode())
+        return self._send(200, json.dumps({"server": "loan-management-ai", "use": "POST /mcp"}).encode())
 
     def do_POST(self):  # noqa: N802
         try:
@@ -80,9 +98,18 @@ class handler(BaseHTTPRequestHandler):  # noqa: N801 - Vercel requires `handler`
                 return self._send(401, json.dumps({"error": "unauthorized"}).encode())
         actor = self.headers.get("X-Team-User") or self.headers.get("X-User") or "vercel"
         try:
+            from loan_management import blobstore
+            try:
+                blobstore.pull(blobstore.SNAPSHOT_NAME, _db_path())
+            except Exception:
+                pass
             server = _mcp()
             resp = server.handle(msg, actor=actor)
             server.system.close()
+            try:
+                blobstore.push(blobstore.SNAPSHOT_NAME, _db_path())
+            except Exception:
+                pass
         except Exception as exc:  # noqa: BLE001
             return self._send(500, json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32603, "message": str(exc)}}).encode())
         if resp is None:
