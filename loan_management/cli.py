@@ -357,6 +357,7 @@ def cmd_scaffold(args) -> int:
     src_test = src_root / "tests" / "test_loan_management.py"
     if src_test.exists():
         shutil.copy2(src_test, dest / "tests" / "test_loan_management.py")
+    (dest / "tests" / "__init__.py").write_text("", encoding="utf-8")
     # .gitignore
     (dest / ".gitignore").write_text(
         "__pycache__/\n*.pyc\n.env\ncredentials.env\n*.key\n*.secret\n*.db\n*.sqlite3\ndata/\n.venv/\n", encoding="utf-8")
