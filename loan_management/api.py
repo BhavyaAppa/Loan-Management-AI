@@ -14,6 +14,7 @@ from typing import Any, Dict, Optional, Tuple
 from urllib.parse import urlparse, parse_qs
 
 from . import APP_NAME, APP_VERSION
+from .dashboard import DASHBOARD_HTML
 from .service import LoanManagementSystem
 
 def make_handler(system: LoanManagementSystem, api_token: Optional[str]):
@@ -38,6 +39,15 @@ def make_handler(system: LoanManagementSystem, api_token: Optional[str]):
 
         def _ok(self, data: Any, status: int = 200) -> None:
             self._send(status, {"success": True, "data": data})
+
+        def _send_html(self, html: str, status: int = 200) -> None:
+            body = html.encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
 
         def _err(self, status: int, message: str) -> None:
             self._send(status, {"success": False, "error": message})
@@ -82,7 +92,9 @@ def make_handler(system: LoanManagementSystem, api_token: Optional[str]):
                 path = parsed.path.rstrip("/") or "/"
                 query = {k: v[0] for k, v in parse_qs(parsed.query).items()}
 
-                if path in ("/", "/health", "/api/v1/health"):
+                if path in ("/", "/ui", "/dashboard") and method == "GET":
+                    return self._send_html(DASHBOARD_HTML)
+                if path in ("/health", "/api/v1/health"):
                     return self._ok({"status": "ok", "app": APP_NAME, "version": APP_VERSION, "engine": system.engine_name})
                 if path == "/api/v1/version":
                     return self._ok({"name": APP_NAME, "version": APP_VERSION, "engine": system.engine_name})

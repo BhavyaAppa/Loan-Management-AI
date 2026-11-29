@@ -1,6 +1,8 @@
-# Deploy on Vercel (one command)
+# Deploy on Vercel
 
-**No hardcoded local paths.** Portable. 
+**Live:** <https://loan-management-ai.vercel.app> (team `bhavys-projects-42fce7bb`, project `loan-management-ai`).
+Open `/` for the **HTML dashboard** (create applications, process, originate, payments, chat, MCP config).
+**No hardcoded local paths.** Portable.
 
 ```bash
 # 1) install CLI (not on every machine): npm i -g vercel   OR   npx vercel@latest
@@ -8,7 +10,29 @@ npx vercel login                       # your Vercel account/token
 # 2) from repo root:
 npx vercel --prod                      # one command → public URL
 ```
-`npx vercel deploy --prod`. `npx vercel env add LOAN_AI_MCP_TOKEN production`. 
+`npx vercel deploy --prod`. `npx vercel env add LOAN_AI_MCP_TOKEN production`.
+
+## Auto-deploy on push (GitHub Actions)
+
+`.github/workflows/deploy-vercel.yml` deploys to production on every push to `main`
+(and on manual `workflow_dispatch`), then smoke-tests `/health`, `/api/v1/health`
+and `POST /mcp`.
+
+It needs three repo secrets:
+
+```bash
+gh secret set VERCEL_TOKEN      --repo BhavyaAppa/Loan-Management-AI
+gh secret set VERCEL_ORG_ID     --repo BhavyaAppa/Loan-Management-AI --body team_xxx
+gh secret set VERCEL_PROJECT_ID --repo BhavyaAppa/Loan-Management-AI --body prj_xxx
+```
+
+This is used because Vercel's **native Git integration** requires installing the
+Vercel GitHub App on the repository (browser flow, repo admin). `vercel git connect`
+fails with `You need admin or write access to the repository` until that app is
+installed. The Actions workflow needs no GitHub App and deploys with the token
+alone. If you prefer native integration, install the app here:
+<https://github.com/apps/vercel/installations/new> then run
+`vercel git connect --yes --scope=bhavys-projects-42fce7bb`.
 
 ## What `vercel.json` does
 - `@vercel/python` `api/mcp.py` + `api/index.py` serverless.
@@ -22,7 +46,7 @@ npx vercel --prod                      # one command → public URL
 ## Honest Vercel limits (not a capability gap; can't magically remove)
 1. **Not a full always-on shared MCP by itself.** Vercel = **stateless serverless**, request→response; my `python run_mcp_server.py --http` `serve_forever` + `ThreadingHTTPServer` is an always-on server. MCP-over-HTTP `POST /mcp` per request works, but **shared/always-on/streaming SSE** + concurrency are better on a shared host. 
 2. **Ephemeral `/tmp`, not durable DB.** SQLite-on-`/tmp` resets across cold starts/instances. `LOAN_AI_DB_PATH` is provided; **for real persistence use hosted Postgres** (my `db.py` is SQLite; legacy `DATABASE_URL` Postgres is original-FastAPI path, not my stdlib core) **or always-on shared server**. 
-3. **CLI/auth not bundled.** Need `npx vercel`, `vercel login`, `VERCEL_TOKEN`/`VERCEL_ORG_ID`/`VERCEL_PROJECT_ID`. **No Vercel CLI/account here; not claiming a live URL was created.** 
+3. **CLI/auth not bundled.** Need `npx vercel`, `vercel login`, `VERCEL_TOKEN`/`VERCEL_ORG_ID`/`VERCEL_PROJECT_ID`. Production deploy is automated via `.github/workflows/deploy-vercel.yml`; rotate the token after use. 
 4. **Vercel timeout/memory.** `maxDuration` 30s; large agent cycles better always-on. 
 5. Hard integrity still can't be turned off; no legal advice; no real LLM/bureau/banking/OCR/SMTP without keys; no production bureau ML. 
 
