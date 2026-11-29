@@ -1,25 +1,25 @@
-# 🏦 Loan Management System AI
+﻿# ðŸ¦ Loan Management System AI
 
 > **An enterprise-grade, multi-agent AI platform for end-to-end loan lifecycle management.**
 > Built with FastAPI, LangChain-compatible tooling, multi-model routing, human-in-the-loop governance, and a full observability stack.
 
 ---
 
-## ⚡ Loan Management Fully AI System – run in ONE command, credentials in a file
+## âš¡ Loan Management Fully AI System â€“ run in ONE command, credentials in a file
 
 A complete, **fully-AI loan management system** is included as a **standard-library-only**
 core (`loan_management/`). It runs with **no `pip install`, no network, no external
 services**, and all **credentials live in `credentials.env`**.
 
 ```bash
-python run_loan_ai.py        # ⭐ single command – start API server  (Windows: .\run.bat)
+python run_loan_ai.py        # â­ single command â€“ start API server  (Windows: .\run.bat)
 python run_loan_ai.py demo   # end-to-end demo
 python run_loan_ai.py agent  # run autonomous AI agent cycle
 python run_loan_ai.py init   # create credentials.env + policy + DB
 ```
 
-- **One command to run:** `python run_loan_ai.py` · `.\run.bat` · `./run.sh` · `python -m loan_management`
-- **🔌 Plug-and-play MCP server (one command, team access):** `python run_mcp_server.py` (stdio) · `python run_mcp_server.py --http` (shared team) · `python run_loan_ai.py mcp`; credentials `credentials.env`, simple `LOAN_AI_MCP_TOKEN`/`LOAN_AI_MCP_TOKENS`; plug-and-play `mcp.example.json`; docs `MCP_SERVER.md`.
+- **One command to run:** `python run_loan_ai.py` Â· `.\run.bat` Â· `./run.sh` Â· `python -m loan_management`
+- **ðŸ”Œ Plug-and-play MCP server (one command, team access):** `python run_mcp_server.py` (stdio) Â· `python run_mcp_server.py --http` (shared team) Â· `python run_loan_ai.py mcp`; credentials `credentials.env`, simple `LOAN_AI_MCP_TOKEN`/`LOAN_AI_MCP_TOKENS`; plug-and-play `mcp.example.json`; docs `docs/MCP_SERVER.md`.
 - **Credentials in a file:** `credentials.env` (template `credentials.example.env`, gitignored, never printed)
   ```bash
   python run_loan_ai.py credentials set LLM_API_KEY sk-...   # write to file
@@ -30,15 +30,15 @@ python run_loan_ai.py init   # create credentials.env + policy + DB
   AI underwriting (approve/conditional/manual-review/decline + adverse action + pricing),
   compliance, notifications, **autonomous agent**, conversational assistant; optional LLM
   (OpenAI/Azure/Anthropic/Google/Ollama/OpenAI-compatible) with offline fallback; PII-safe.
-- **Full lifecycle:** intake → docs → credit → score → fraud → underwrite → originate →
-  amortize → disburse → servicing → payments → collections → audit → reporting. REST API + CLI.
+- **Full lifecycle:** intake â†’ docs â†’ credit â†’ score â†’ fraud â†’ underwrite â†’ originate â†’
+  amortize â†’ disburse â†’ servicing â†’ payments â†’ collections â†’ audit â†’ reporting. REST API + CLI.
 - **File-based policy:** `config/policy.json`. **SQLite** `data/loan_management.db`. **Audit** log.
-- Full docs: **[LOAN_MANAGEMENT_AI.md](LOAN_MANAGEMENT_AI.md)** · tests `python -m unittest tests.test_loan_management`
+- Full docs: **[LOAN_MANAGEMENT_AI.md](docs/LOAN_MANAGEMENT_AI.md)** Â· tests `python -m unittest tests.test_loan_management`
 - *Not financial/legal/compliance advice; human-in-the-loop & regulated-lending checks required.*
 
 ---
 
-## 🏗️ Architecture Overview
+## ðŸ—ï¸ Architecture Overview
 
 ```mermaid
 flowchart TD
@@ -64,58 +64,58 @@ flowchart TD
 
 ---
 
-## 📁 Project Structure
+## ðŸ“ Project Structure
 
 ```
 my-agentic-ai/
-├── .github/workflows/ci.yml     # Automated tests, evals & build checks
-├── config/
-│   ├── settings.py              # Env vars & runtime flags (pydantic-settings)
-│   ├── models.yaml              # LLM definitions, fallback chains & token costs
-│   ├── agents.yaml              # Agent profiles, step limits & tool bindings
-│   └── roles.yaml               # RBAC permission matrix
-├── governance/
-│   ├── auth.py                  # JWT auth & UserContext
-│   ├── rbac.py                  # Role enforcement across agents, tools, data
-│   ├── approval.py              # Human-in-the-loop pause/resume gate
-│   ├── guardrails.py            # PII redaction, injection detection, budget caps
-│   └── audit.py                 # Append-only structured audit trail
-├── core/
-│   ├── api.py                   # FastAPI REST/SSE endpoints
-│   ├── database.py              # SQLAlchemy ORM, sessions & checkpoints
-│   ├── router.py                # Multi-model selection, retries & fallbacks
-│   ├── executor.py              # Bounded ReAct execution loop
-│   ├── scheduler.py             # APScheduler cron & background tasks
-│   ├── telemetry.py             # Structured logs & metrics
-│   └── schemas.py               # Pydantic data contracts
-├── intelligence/
-│   ├── agents/                  # Agent implementations
-│   │   ├── base_agent.py        # Abstract base & registry
-│   │   ├── loan_orchestrator.py
-│   │   └── underwriting_agent.py
-│   ├── prompts/                 # Versioned system prompts (.md)
-│   ├── tools/loan_tools.py      # DTI/LTV/risk calculations & DB tools
-│   └── memory/memory_manager.py # Session memory + ChromaDB RAG
-├── integrations/
-│   └── external_clients.py      # Credit bureaus, identity, AVM, webhooks
-├── frontend/
-│   ├── src/lib/api.ts            # Typed HTTP/SSE client
-│   └── package.json
-├── tests/
-│   ├── test_core.py             # Auth, RBAC, guardrails, tools
-│   ├── test_workflows.py        # E2E execution & approval tests
-│   └── evals/eval_tool_selection.py  # Golden-dataset benchmarks
-├── deploy/
-│   ├── Dockerfile               # Multi-stage build
-│   └── docker-compose.yml       # App + PostgreSQL + Redis
-├── run.py                       # CLI entry point
-├── pyproject.toml               # Python project metadata
-└── .env.example                 # Environment variable template
+â”œâ”€â”€ .github/workflows/ci.yml     # Automated tests, evals & build checks
+â”œâ”€â”€ config/
+â”‚   â”œâ”€â”€ settings.py              # Env vars & runtime flags (pydantic-settings)
+â”‚   â”œâ”€â”€ models.yaml              # LLM definitions, fallback chains & token costs
+â”‚   â”œâ”€â”€ agents.yaml              # Agent profiles, step limits & tool bindings
+â”‚   â””â”€â”€ roles.yaml               # RBAC permission matrix
+â”œâ”€â”€ governance/
+â”‚   â”œâ”€â”€ auth.py                  # JWT auth & UserContext
+â”‚   â”œâ”€â”€ rbac.py                  # Role enforcement across agents, tools, data
+â”‚   â”œâ”€â”€ approval.py              # Human-in-the-loop pause/resume gate
+â”‚   â”œâ”€â”€ guardrails.py            # PII redaction, injection detection, budget caps
+â”‚   â””â”€â”€ audit.py                 # Append-only structured audit trail
+â”œâ”€â”€ core/
+â”‚   â”œâ”€â”€ api.py                   # FastAPI REST/SSE endpoints
+â”‚   â”œâ”€â”€ database.py              # SQLAlchemy ORM, sessions & checkpoints
+â”‚   â”œâ”€â”€ router.py                # Multi-model selection, retries & fallbacks
+â”‚   â”œâ”€â”€ executor.py              # Bounded ReAct execution loop
+â”‚   â”œâ”€â”€ scheduler.py             # APScheduler cron & background tasks
+â”‚   â”œâ”€â”€ telemetry.py             # Structured logs & metrics
+â”‚   â””â”€â”€ schemas.py               # Pydantic data contracts
+â”œâ”€â”€ intelligence/
+â”‚   â”œâ”€â”€ agents/                  # Agent implementations
+â”‚   â”‚   â”œâ”€â”€ base_agent.py        # Abstract base & registry
+â”‚   â”‚   â”œâ”€â”€ loan_orchestrator.py
+â”‚   â”‚   â””â”€â”€ underwriting_agent.py
+â”‚   â”œâ”€â”€ prompts/                 # Versioned system prompts (.md)
+â”‚   â”œâ”€â”€ tools/loan_tools.py      # DTI/LTV/risk calculations & DB tools
+â”‚   â””â”€â”€ memory/memory_manager.py # Session memory + ChromaDB RAG
+â”œâ”€â”€ integrations/
+â”‚   â””â”€â”€ external_clients.py      # Credit bureaus, identity, AVM, webhooks
+â”œâ”€â”€ frontend/
+â”‚   â”œâ”€â”€ src/lib/api.ts            # Typed HTTP/SSE client
+â”‚   â””â”€â”€ package.json
+â”œâ”€â”€ tests/
+â”‚   â”œâ”€â”€ test_core.py             # Auth, RBAC, guardrails, tools
+â”‚   â”œâ”€â”€ test_workflows.py        # E2E execution & approval tests
+â”‚   â””â”€â”€ evals/eval_tool_selection.py  # Golden-dataset benchmarks
+â”œâ”€â”€ deploy/
+â”‚   â”œâ”€â”€ Dockerfile               # Multi-stage build
+â”‚   â””â”€â”€ docker-compose.yml       # App + PostgreSQL + Redis
+â”œâ”€â”€ run.py                       # CLI entry point
+â”œâ”€â”€ pyproject.toml               # Python project metadata
+â””â”€â”€ .env.example                 # Environment variable template
 ```
 
 ---
 
-## 🚀 Quickstart
+## ðŸš€ Quickstart
 
 ### 1. Prerequisites
 
@@ -167,7 +167,7 @@ docker compose up --build
 
 ---
 
-## 🤖 Agent Catalogue
+## ðŸ¤– Agent Catalogue
 
 | Agent | Model | Role |
 |---|---|---|
@@ -182,12 +182,12 @@ docker compose up --build
 
 ---
 
-## 🛡️ Governance & Security
+## ðŸ›¡ï¸ Governance & Security
 
 | Feature | Implementation |
 |---|---|
 | **Authentication** | JWT Bearer tokens (HS256), bcrypt passwords |
-| **RBAC** | 6 roles (borrower → admin), enforced via `roles.yaml` |
+| **RBAC** | 6 roles (borrower â†’ admin), enforced via `roles.yaml` |
 | **Human-in-the-Loop** | Async approval gate for loans > \$50k or high-risk flags |
 | **PII Redaction** | Regex-based redaction of SSN, CC, email, phone in all I/O |
 | **Prompt Injection** | Pattern-based detection blocks injection attempts |
@@ -197,7 +197,7 @@ docker compose up --build
 
 ---
 
-## 🧪 Testing
+## ðŸ§ª Testing
 
 ```bash
 # Unit tests
@@ -212,7 +212,7 @@ python run.py --mode eval
 
 ---
 
-## 🔧 Configuration
+## ðŸ”§ Configuration
 
 All settings are driven by environment variables (see `.env.example`) and YAML config files:
 
@@ -225,7 +225,7 @@ All settings are driven by environment variables (see `.env.example`) and YAML c
 
 ---
 
-## 📡 API Reference
+## ðŸ“¡ API Reference
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -243,16 +243,16 @@ Full interactive docs: `http://localhost:8000/docs`
 
 ---
 
-## 📊 Observability
+## ðŸ“Š Observability
 
-- **Structured JSON logs** – rotating file + console (via `python-json-logger`)
-- **Metrics** – in-process counters/gauges (plug in Prometheus/Datadog)
-- **LangSmith tracing** – set `LANGSMITH_API_KEY` to enable full trace capture
-- **Cost tracking** – per-model token usage and USD spend logged every call
+- **Structured JSON logs** â€“ rotating file + console (via `python-json-logger`)
+- **Metrics** â€“ in-process counters/gauges (plug in Prometheus/Datadog)
+- **LangSmith tracing** â€“ set `LANGSMITH_API_KEY` to enable full trace capture
+- **Cost tracking** â€“ per-model token usage and USD spend logged every call
 
 ---
 
-## 🗺️ Roadmap
+## ðŸ—ºï¸ Roadmap
 
 - [ ] Alembic migrations for schema versioning  
 - [ ] Pinecone vector store integration for production RAG  
@@ -264,6 +264,6 @@ Full interactive docs: `http://localhost:8000/docs`
 
 ---
 
-## 📄 License
+## ðŸ“„ License
 
-MIT © Loan Management System AI Team
+MIT Â© Loan Management System AI Team
